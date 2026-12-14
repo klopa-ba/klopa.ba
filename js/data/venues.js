@@ -130,6 +130,10 @@ const DINE_SEED = {
   'neretvanski-tanjir': { perDay: 2, areas: [['Sala', 8, 4], ['Uz rijeku', 6, 4]], loyalty: [6, 20, 'amount', 15] },
   'vrbas-grill': { perDay: 2, areas: [['Sala', 10, 4]] },
 };
+/** Venues that take reservations: guests at the same time, guests in one reservation, confirmed at once. */
+const BOOKING_SEED = { 'pizzeria-roma': [24, 8, false], 'kod-nane': [20, 8, true], 'neretvanski-tanjir': [30, 12, true], 'soni-han': [16, 6, true], 'kafe-panonika': [12, 4, true] };
+/** Modules some venues have switched off in the demo. */
+const OFF_SEED = { 'pekara-zrno': ['reports'], 'pekara-jutro': ['promotions', 'cash'] };
 /** Venues that work with three steps only: New, In progress, Completed. */
 const SIMPLE_WORKFLOW = ['kafe-panonika', 'brzi-griz', 'slatka-coska', 'pekara-zrno', 'kafe-na-obali', 'pekara-jutro', 'kod-mehe'];
 

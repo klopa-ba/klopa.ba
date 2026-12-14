@@ -51,7 +51,7 @@ function buildVenue(v) {
     hours: [v.hours[2], v.hours[0], v.hours[0], v.hours[0], v.hours[0], v.hours[0], v.hours[1]].map(span), // index = Date.getDay()
     holidays: [], pos, zones, area: CityMap.rings(pos, ZONE_KM.slice(0, v.zones.length)), notice: offer.notice?.[0] || '', noticeEn: offer.notice?.[1] || '', noticeIn: 'both', sounds: newSounds(),
     promos: (offer.codes || []).map(([code, kind, value, min, max, once, open, where = 'online'], i) => ({ id: 'd' + i, code, where, kind, value, min, max: max || null, once, open, until: addDays(startOfDay(), 21 + i * 20), limit: null, active: true })),
-    plan: { type: 'subscription', value: 17 }, freeUntil: v.status ? null : Plans.freeUntil(Date.now() - joined * DAY, 3), adsBlocked: false, messagesLeft: ad.messages || 0,
+    plan: { type: 'subscription', value: 17 }, freeUntil: v.status ? null : Plans.freeUntil(Date.now() - joined * DAY, 3), adsBlocked: false, messagesLeft: ad.messages || 0, off: OFF_SEED[v.id] || [], booking: BOOKING_SEED[v.id] ? newBooking({ on: true, seats: BOOKING_SEED[v.id][0], max: BOOKING_SEED[v.id][1], auto: BOOKING_SEED[v.id][2] }) : newBooking(),
     ads: Object.fromEntries(AD_PLACES.map(k => [k, k === 'featured' ? v.featured : ad[k]]).filter(x => x[1]).map(([k, days]) => [k, addDays(startOfDay(), days)])),
     ratingBase: { avg: v.rating[0], count: v.rating[1] }, joined: Date.now() - joined * DAY,
     categories: catIds.map(id => ({ id, name: MENU_CATEGORIES[id][0], nameEn: MENU_CATEGORIES[id][1] })),
@@ -206,12 +206,25 @@ function buildSeed() {
     ['pizzeria-roma', 11, 'all', 'Vikend je za pizzu', 'Weekends are for pizza', 'Porodična pizza za cijelo društvo, petak do nedjelje.', 'A family pizza for everyone, Friday to Sunday.'],
   ].map(([id, days, who, title, titleEn, text, textEn], i) => { const at = now - days * DAY, to = Messages.audience(venues.find(v => v.id === id), who, { customers, orders }, at).map(c => c.id); return { id: 'm' + (i + 1), venueId: id, at, who, title, titleEn, text, textEn, code: '', to, read: to.filter(c => c !== 'c1' && rnd() < .65) }; });
 
+  // Table reservations: [venue, customer number or [name, phone], days from today, time, guests, status, note]. '' = about an hour from now.
+  const bookings = [], soon = new Date(now + 75 * MIN); soon.setMinutes(soon.getMinutes() < 30 ? 30 : 60, 0, 0);
+  for (const [venueId, who, days, time, guests, status, note = '', more = {}] of [
+    ['pizzeria-roma', 4, 1, '19:30', 6, 'pending', 'Rođendan, donosimo tortu.'], ['pizzeria-roma', 7, 3, '20:00', 2, 'pending'],
+    ['pizzeria-roma', 2, 0, '', 4, 'confirmed', 'Stolica za dijete, molimo.'], ['pizzeria-roma', ['Haris Delić', '062 555 340'], 0, '20:30', 2, 'confirmed'], ['pizzeria-roma', 5, 1, '18:00', 4, 'confirmed'], ['pizzeria-roma', 3, 2, '19:00', 3, 'confirmed'], ['pizzeria-roma', 9, 2, '19:00', 8, 'confirmed', 'Firma, jedan račun.'],
+    ['pizzeria-roma', 6, -1, '19:00', 4, 'seated'], ['pizzeria-roma', 8, -1, '20:00', 2, 'noshow'], ['pizzeria-roma', 2, -5, '18:30', 5, 'seated'], ['pizzeria-roma', 3, -8, '20:00', 2, 'cancelled', '', { by: 'guest' }],
+    ['kod-nane', 0, 2, '19:00', 4, 'confirmed', 'Kraj prozora, ako može.'], ['kod-nane', 5, 1, '13:00', 2, 'confirmed'], ['neretvanski-tanjir', 6, 1, '20:00', 6, 'confirmed'],
+  ]) {
+    const c = Array.isArray(who) ? null : customers[who], v = venues.find(x => x.id === venueId), [h, m] = time ? time.split(':') : [], at = time ? new Date(addDays(today, days)).setHours(h, m, 0, 0) : soon.getTime() < addDays(today, 1) - 60 * MIN ? soon.getTime() : new Date(today).setHours(19, 0, 0, 0);
+    const created = status === 'pending' ? now - (25 + bookings.length * 50) * MIN : Math.min(now, at) - 2 * DAY, b = { id: 'r' + (bookings.length + 1), venueId, customerId: c?.id || null, name: c?.name || who[0], phone: c?.phone || who[1], at, guests, note, status, source: c ? 'app' : 'staff', createdAt: created, answeredAt: status === 'pending' ? 0 : created + 10 * MIN, ...more };
+    b.tableId = Bookings.pickTable(v, b, bookings); bookings.push(b);
+  }
+
   return {
-    version: 9, lang: 'bs', seededOn: today, nextNumber: number + 1, customerId: 'c1', guest: newGuest(), businessVenueId: 'pizzeria-roma', sound: true,
+    version: 10, lang: 'bs', seededOn: today, nextNumber: number + 1, customerId: 'c1', guest: newGuest(), businessVenueId: 'pizzeria-roma', sound: true,
     cities: CITY_SEED.map(([id, name]) => ({ id, name, active: true })),
     types: TYPE_SEED.map(([id, name, nameEn, art]) => ({ id, name, nameEn, art, one: TYPE_ONE[id][0], oneEn: TYPE_ONE[id][1] })),
     cuisines: CUISINE_SEED.map(([id, name, nameEn]) => ({ id, name, nameEn })),
-    venues, customers, orders, reviews, complaints, messages,
+    venues, customers, orders, reviews, complaints, messages, bookings,
     alerts: [{ id: 'a1', venueId: 'pizzeria-roma', kind: 'sale', items: ['capri', 'bolognese'], at: now - .6 * DAY, to: ['c1'] }, { id: 'a2', venueId: 'kod-nane', kind: 'delivery', items: [], at: now - 9 * DAY, to: ['c1'] }], // favourite venues with a new offer
     abuse: [
       { id: 'g1', venueId: 'vrbas-grill', kind: 'contact', where: 'notice', text: 'Naručite direktno na 065 555 120, jeftinije je.', times: 3, status: 'open', at: now - .3 * DAY },

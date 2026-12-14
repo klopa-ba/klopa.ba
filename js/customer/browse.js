@@ -24,7 +24,7 @@ function findVenues() {
   const b = Browse, q = fold(b.q.trim());
   const found = Venues.active().map(v => ({ v, dishes: q ? v.items.filter(i => i.available && fold(i.name + ' ' + i.nameEn).includes(q)) : [] })).filter(({ v, dishes }) =>
     (!b.city || v.city === b.city) && (!b.type || v.type === b.type) && (!b.cuisine || v.cuisines.includes(b.cuisine)) && (!b.open || Venues.isOpen(v)) &&
-    (!b.service || v[b.service]) && (!b.rating || Venues.rating(v).avg >= Number(b.rating)) &&
+    (!b.service || Modules.on(v, b.service)) && (!b.rating || Venues.rating(v).avg >= Number(b.rating)) &&
     (!q || dishes.length || fold([v.name, Venues.typeName(v), Venues.cityName(v), ...v.cuisines.map(c => L(byId(state.cuisines, c)))].join(' ')).includes(q)));
   const by = { top: x => Number(Venues.isFeatured(x.v)) * 10 + Venues.rating(x.v).avg, rating: x => Venues.rating(x.v).avg, fast: x => -x.v.prep, fee: x => -(Venues.lowestFee(x.v) ?? 99) }[b.sort];
   return found.sort((x, y) => Number(Venues.isOpen(y.v)) - Number(Venues.isOpen(x.v)) || by(y) - by(x));
@@ -64,7 +64,7 @@ Pages.customer.home = () => {
     <div class="type-row">${state.types.slice(0, 5).map(x => `<button class="type-tile ${b.type === x.id ? 'active' : ''}" aria-pressed="${b.type === x.id}" data-act="browseType" data-id="${x.id}">${art(x.art)}${esc(L(x))}</button>`).join('')}</div>
     <div class="filters" data-keep-scroll="filters">
       <button class="chip ${b.open ? 'active' : ''}" aria-pressed="${b.open}" data-act="browseOpen">${icon('clock')}${t('home.openNow')}</button>
-      ${['delivery', 'pickup'].map(s => `<button class="chip ${b.service === s ? 'active' : ''}" aria-pressed="${b.service === s}" data-act="browseService" data-id="${s}">${icon(s === 'delivery' ? 'bike' : 'bag')}${t('type.' + s)}</button>`).join('')}
+      ${['delivery', 'pickup', 'reservations'].map(s => `<button class="chip ${b.service === s ? 'active' : ''}" aria-pressed="${b.service === s}" data-act="browseService" data-id="${s}">${icon({ delivery: 'bike', pickup: 'bag', reservations: 'calendar' }[s])}${t(s === 'reservations' ? 'book.filter' : 'type.' + s)}</button>`).join('')}
       ${state.types.length > 5 ? `<select aria-label="${t('venue.type')}" data-change="browse" data-key="type">${UI.options([['', t('home.allTypes')], ...state.types.map(x => [x.id, L(x)])], b.type)}</select>` : ''}
       <select id="home-cuisine" aria-label="${t('home.cuisine')}" data-change="browse" data-key="cuisine">${UI.options([['', t('home.allCuisines')], ...state.cuisines.map(x => [x.id, L(x)])], b.cuisine)}</select>
       <select id="home-rating" aria-label="${t('home.rating')}" data-change="browse" data-key="rating">${UI.options([['', t('home.anyRating')], ['4.5', '★ 4,5+'], ['4.8', '★ 4,8+']], b.rating)}</select>
@@ -97,7 +97,7 @@ const pickCard = (v, i) => `<button class="pick" data-act="openDish" data-venue=
 
 /** Free delivery, public codes and the venue's own message. Offers that work only in the venue are shown online too, to bring people in. */
 function offerStrip(v, table) {
-  const ride = deliveryFor(v).zone, free = table ? null : ride ? ride.free : Venues.freeFrom(v), codes = Promos.shown(v, table ? 'dinein' : ''), notice = worksFor(v.noticeIn, orderingAs(v)) ? L(v, 'notice') : '';
+  const ride = deliveryFor(v).zone, free = table ? null : ride ? ride.free : Venues.freeFrom(v), codes = Promos.shown(v, table ? 'dinein' : ''), notice = Modules.on(v, 'promotions') && worksFor(v.noticeIn, orderingAs(v)) ? L(v, 'notice') : '';
   if (!free && !codes.length && !notice) return '';
   return `<section class="offer-strip" aria-label="${t('offer.title')}">${notice ? `<div class="offer note">${icon('megaphone')}<span>${esc(notice)}</span></div>` : ''}${free ? `<div class="offer ride">${icon('bike')}<span><strong>${t('free.title')}</strong><small>${t('free.over', { n: km(free) })}</small></span></div>` : ''}${codes.map(p => !table && p.where === 'venue' ? `<div class="offer inside">${icon('table')}<span><strong>${t('place.only')}: ${Promos.text(p)}, <code>${esc(p.code)}</code></strong><small>${[Promos.rules(p), t('place.come')].filter(Boolean).join('. ')}</small></span></div>` : `<button class="offer code" data-act="useCode" data-venue="${v.id}" data-code="${esc(p.code)}">${icon('percent')}<span><strong>${Promos.text(p)}: <code>${esc(p.code)}</code></strong><small>${Promos.rules(p)}</small></span></button>`).join('')}</section>`;
 }
@@ -121,7 +121,7 @@ Pages.customer.venue = id => {
         <div class="meta"><span>${UI.stars(Venues.rating(v))}</span><span>${icon('pin')}${esc(v.address)}, ${esc(Venues.cityName(v))}</span><span>${icon('phone')}${esc(v.phone)}</span><span>${icon('clock')}${h ? `${t('day.today')} ${h.open}–${h.close}` : t('venue.closedToday')}</span></div>
         ${table ? '' : `<div class="meta">${!Venues.delivers(v) ? '' : ride.zone ? `<span>${icon('bike')}${t('zone.yours', { n: ride.zone.n })}: ${km(ride.zone.fee)}, ${t('venue.min', { n: km(ride.zone.min) })}</span>` : ride.out ? `<span>${icon('bike')}${t('zone.notHere')}</span>` : `<span>${icon('bike')}${t('venue.from', { n: km(Venues.lowestFee(v)) })}, ${t('venue.min', { n: km(Venues.lowestMin(v)) })}</span>`}${v.pickup ? `<span>${icon('bag')}${t('venue.pickupYes')}</span>` : ''}${v.dineIn ? `<span>${icon('table')}${t('venue.tableOrder')}</span>` : ''}<span>${icon('cash')}${t('venue.cashOnly')}</span></div>`}</div>
       ${open ? '' : `<p class="notice amber">${t(v.accepting ? 'venue.closedNotice' : 'venue.pausedNotice')}</p>`}</div>
-    ${offerStrip(v, table)}${!table && Loyalty.isOn(v) ? stampCard(v) : ''}
+    ${table ? '' : bookingBox(v)}${offerStrip(v, table)}${!table && Loyalty.isOn(v) ? stampCard(v) : ''}
     <div class="venue-layout"><div>
       ${v.items.length ? `<label class="dish-search">${icon('search')}<span class="sr-only">${t('dish.search')}</span><input id="venue-q" type="search" data-input="venueSearch" value="${esc(venueQuery)}" placeholder="${t('dish.search')}" autocomplete="off"></label>` : ''}
       ${picks.length ? `<section class="picks-box"><h2>${t('dish.picks')}</h2><div class="picks" data-keep-scroll="picks">${picks.map(i => pickCard(v, i)).join('')}</div></section>` : ''}
@@ -167,10 +167,11 @@ Actions.openDish = d => {
     ${groups.map(g => `<fieldset class="option-group"><legend>${esc(L(g))} ${UI.pill(t(g.type === 'single' ? 'dish.required' : 'dish.optional'))}</legend>${g.choices.map((c, n) => `<label class="option"><input type="${g.type === 'single' ? 'radio' : 'checkbox'}" name="g:${g.id}" value="${c.id}" data-price="${c.price}" data-change="dishPrice" ${chosen(g, c, n) ? 'checked' : ''}><span class="grow">${esc(L(c))}</span>${c.price ? `<span class="num muted">+${km(c.price)}</span>` : ''}</label>`).join('')}</fieldset>`).join('')}
     ${i.parts.length ? `<fieldset class="option-group"><legend>${t('dish.leaveOut')} ${UI.pill(t('dish.optional'))}</legend><div class="leave-out">${i.parts.map(p => `<label class="chip"><input type="checkbox" name="without" value="${p.id}" ${line?.without?.includes(p.id) ? 'checked' : ''}>${t('dish.no')} ${esc(L(p))}</label>`).join('')}</div></fieldset>` : ''}
     ${UI.area(t('dish.note'), 'note', line?.note || '', { attrs: `maxlength="140" placeholder="${t('dish.notePh')}"` })}<input type="hidden" name="qty" value="${qty}">
-    <div class="buy-bar"><div class="stepper big"><button type="button" data-act="dishQty" data-step="-1" aria-label="${t('common.less')}">−</button><b id="dish-qty">${qty}</b><button type="button" data-act="dishQty" data-step="1" aria-label="${t('common.more')}">+</button></div><button class="btn grow" type="submit">${t(line ? 'common.save' : 'dish.add')} <span id="dish-price" class="num">${km(base)}</span></button></div></form>`);
-  Changes.dishPrice();
+    ${!staff && !Modules.takesOrders(v) ? `<p class="notice">${t('book.menuOnly')}</p></form>` : `<div class="buy-bar"><div class="stepper big"><button type="button" data-act="dishQty" data-step="-1" aria-label="${t('common.less')}">−</button><b id="dish-qty">${qty}</b><button type="button" data-act="dishQty" data-step="1" aria-label="${t('common.more')}">+</button></div><button class="btn grow" type="submit">${t(line ? 'common.save' : 'dish.add')} <span id="dish-price" class="num">${km(base)}</span></button></div></form>`}`);
+  if ($('#dish-price')) Changes.dishPrice();
 };
 Changes.dishPrice = () => {
+  if (!$('#dish-price')) return;
   const form = $('form[data-form=addToCart]');
   const extra = $$('input[data-price]:checked', form).reduce((s, x) => s + Number(x.dataset.price), 0);
   $('#dish-price').textContent = km((Number(form.dataset.base) + extra) * Number(form.qty.value));

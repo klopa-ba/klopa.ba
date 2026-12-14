@@ -41,6 +41,11 @@ const Feed = {
     for (const m of state.messages) if (m.to.includes(me.id)) { const v = Venues.get(m.venueId); if (v?.status === 'active') out.push({ id: m.id, at: m.at, cat: 'offers', venue: v, code: m.code, title: L(m, 'title'), text: L(m, 'text'), href: `#customer/venue/${v.id}`, message: m }); }
     for (const a of state.alerts) if (a.to.includes(me.id)) { const v = Venues.get(a.venueId), text = v?.status === 'active' && !me.muted.includes(v.id) && Alerts.text(v, a); if (text) out.push({ id: a.id, at: a.at, cat: 'offers', venue: v, title: t('alert.' + a.kind), text, href: `#customer/venue/${v.id}` }); }
     for (const c of state.cards) { const v = Venues.get(c.venueId); if (c.customerId === me.id && v?.loyalty.active && c.stamps >= v.loyalty.goal) out.push({ id: 'card' + v.id, at: c.lastAt, cat: 'offers', ic: 'gift', tone: 'amber', title: t('feed.cardFull'), text: `${v.name}: ${Loyalty.rewardText(v)}`, href: `#customer/venue/${v.id}` }); }
+    for (const b of Bookings.mine()) {
+      const text = `${Venues.get(b.venueId)?.name}: ${fmtWhen(b.at)}, ${plural(b.guests, 'guests')}${b.reason ? `. ${t('book.reason.' + b.reason)}` : ''}`, add = (id, at, key, ic, tone) => out.push({ id: b.id + id, at, cat: 'orders', ic, tone, title: t(key), text, href: '#customer/orders' });
+      if (b.status === 'confirmed' && b.answeredAt) add('y', b.answeredAt, 'feed.bookYes', 'calendar', 'green'); else if (['declined', 'cancelled'].includes(b.status) && b.by === 'venue') add('n', b.answeredAt, 'feed.bookNo', 'x', 'red');
+      if (b.status === 'confirmed' && b.at - 120 * MIN > b.createdAt) add('r', b.at - 120 * MIN, 'feed.bookSoon', 'clock', 'amber');
+    }
     for (const r of state.reviews) if (r.customerId === me.id && r.repliedAt) out.push({ id: r.id, at: r.repliedAt, cat: 'orders', ic: 'star', tone: 'amber', title: t('feed.reply', { n: Venues.get(r.venueId)?.name }), text: r.reply, href: `#customer/venue/${r.venueId}` });
     for (const c of state.complaints) if (c.customerId === me.id && c.answeredAt) out.push({ id: c.id, at: c.answeredAt, cat: 'orders', ic: 'flag', tone: 'blue', title: t('feed.complaintDone'), text: c.resolution, href: `#customer/order/${c.orderId}` });
     return out;
@@ -53,6 +58,11 @@ const Feed = {
       const off = o.history.find(h => h.s === 'cancelled'); if (off) out.push({ id: o.id + 'x', at: off.at, cat: 'orders', ic: 'x', tone: 'red', title: t('feed.cancelled'), text, ...open });
     }
     for (const c of Tables.calls(v)) out.push({ id: c.id, at: c.at, cat: 'guests', ic: 'bell', tone: 'red', title: t('table.alert.' + c.kind, { n: Tables.get(v, c.tableId)?.name }), text: t('feed.callText'), href: '#business/tables' });
+    for (const b of Bookings.of(v)) {
+      const text = `${b.name}, ${fmtWhen(b.at)}, ${plural(b.guests, 'guests')}`;
+      if (b.source === 'app' && b.createdAt > from) out.push({ id: b.id, at: b.createdAt, cat: 'guests', ic: 'calendar', tone: 'green', title: t('feed.book'), text, href: '#business/reservations' });
+      if (b.status === 'cancelled' && b.by === 'guest' && b.answeredAt > from) out.push({ id: b.id + 'x', at: b.answeredAt, cat: 'guests', ic: 'x', tone: 'red', title: t('feed.bookOff'), text, href: '#business/reservations' });
+    }
     for (const r of state.reviews) if (r.venueId === v.id && r.at > from) out.push({ id: r.id, at: r.at, cat: 'guests', ic: 'star', tone: r.stars < 4 ? 'red' : 'amber', title: t('feed.review', { n: r.stars }), text: `${r.name}${r.text ? `: ${r.text}` : ''}`, href: '#business/reviews' });
     for (const c of state.complaints) if (c.venueId === v.id && c.at > from) out.push({ id: c.id, at: c.at, cat: 'guests', ic: 'flag', tone: 'red', title: t('feed.complaint'), text: `${c.orderId}. ${c.text}`, act: 'orderDetail', ref: c.orderId });
     for (const r of state.promoRequests) if (r.venueId === v.id && r.kind !== 'messages' && r.answeredAt > from) out.push({ id: r.id, at: r.answeredAt, cat: 'messages', ic: 'megaphone', tone: r.status === 'approved' ? 'green' : 'red', title: t('feed.promo.' + r.status), text: `${t('mkt.kind.' + r.kind)}: ${Marketing.what(r)}`, href: '#business/marketing' });

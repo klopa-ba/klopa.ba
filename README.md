@@ -80,13 +80,21 @@ Between 21:00 and 9:00 the venues behave as if it were 12:30, so an evening pres
 3. The bell works in all three views. It shows a timeline of orders, guests, venues and messages, and each view has its own filters.
 4. Click the picture in the top right corner: the green dot and the menu show who is signed in. After **Odjavi se** the **Prijava** button takes its place.
 
-### 7. Reports, 1 minute
+### 7. Table reservations and modules, 1.5 minutes
+
+1. In **Kupac**, open **Pizzeria Roma** and click **Izaberi vrijeme**. Choose guests, day and time, then send the request.
+2. In **Objekat → Rezervacije**, the request waits at the top. Click **Potvrdi**. The guest gets a notification.
+   *"No phone calls. The table, the time and the number of guests are in one list."*
+3. Open **Moduli** and switch something off, for example **Dostava**. It disappears from the menu on the left and from the customer page. Switch it back on.
+   *"Every venue uses only what it needs."*
+
+### 8. Reports, 1 minute
 
 1. Open **Izvještaji** and switch between Jučer, 7, 14 and 30 dana.
 2. Point out the sentence at the top, the sales by service and the busiest hours.
 3. Filter by **Za stolom**, then click **Preuzmi za Excel**.
 
-### 8. Admin, 1.5 minutes
+### 9. Admin, 1.5 minutes
 
 1. Click **Admin**. The order you just completed is part of the totals.
    *"Every venue gets 3 months free and then pays a small monthly price. We earn from marketing."*
@@ -100,6 +108,8 @@ Between 21:00 and 9:00 the venues behave as if it were 12:30, so an evening pres
 ## Rules worth knowing
 
 - **Order steps:** switching between 3 steps and all steps never loses an order. Orders in progress show up in the matching column.
+- **Modules:** in Moduli a venue switches on or off delivery, pickup, tables, reservations, loyalty, offers and codes, promotion, messages, reports and cash. A module that is off leaves the menu and the customer page, but its data is kept. Delivery, pickup, tables or reservations: at least one stays on. Tables cannot be switched off while a table has an open bill.
+- **Reservations:** the venue sets how many guests can have a reservation at the same time, the biggest group, how long a table is kept and how late a guest can reserve. They are confirmed at once or by staff. Times follow the opening hours, up to 30 days ahead. If the venue has tables, the smallest free one that fits is suggested. A guest needs a profile and can have one reservation per venue per day; staff can enter phone reservations for anyone. Switching the module off stops new reservations, and those already made stay valid.
 - **Delivery zones** are numbers 1, 2 and 3, painted on the map. Each has its own price, minimum order, ride time and free delivery limit. The longest distance is set in Admin → Postavke platforme.
 - **The maps are simplified drawings**, not street maps, so the demo works offline.
 - **Sign-in** is a demo: it does not contact Google and sends no email. A real version needs a Google client ID and a server that sends and checks the codes.
@@ -138,6 +148,7 @@ css/
   shop.css              Maps, zones, offers, order history, staff entry
   feed.css              Notifications, messages, account picture
   marketing.css         Home page rows, marketing pages
+  modules.css           Modules page, reservations
 img/                    Logo and app icon
 js/
   data/
@@ -154,10 +165,11 @@ js/
     store.js            Saving in the browser, reset, sync between windows
     domain.js           Rules: opening hours, cart, order statuses, statistics
     marketing.js        Paid places, plans, favourite alerts, checks against free advertising
+    modules.js          Modules a venue can switch off, rules for reservations
     ui.js               Shared interface parts
     feed.js             Notifications, rules for messages to customers, account picture
-  customer/             signin.js, addresses.js, browse.js, ordering.js, dinein.js, account.js
-  business/             orders.js, entry.js, history.js, tables.js, menu.js, delivery.js, offers.js, marketing.js, messages.js, reports.js, loyalty.js, manage.js
+  customer/             signin.js, addresses.js, browse.js, ordering.js, dinein.js, booking.js, account.js
+  business/             orders.js, entry.js, history.js, tables.js, menu.js, delivery.js, offers.js, marketing.js, messages.js, reports.js, loyalty.js, manage.js, reservations.js, modules.js
   admin/                dashboard.js, manage.js, marketing.js
   app.js                Navigation, events and start-up
 ```
@@ -171,6 +183,7 @@ js/
 | Add or edit a venue | `VENUE_SEED` in `js/data/venues.js` |
 | Dishes and prices | `js/data/dishes.js` |
 | Tables, dine-in and loyalty in the demo | `DINE_SEED` in `js/data/venues.js` |
+| Reservations and switched-off modules in the demo | `BOOKING_SEED`, `OFF_SEED` in `js/data/venues.js` |
 | Which venues use 3 steps | `SIMPLE_WORKFLOW` in `js/data/venues.js` |
 | City maps, where venues are | `js/data/maps.js` |
 | Zone prices | `zones` in `VENUE_SEED`, `js/data/venues.js` |

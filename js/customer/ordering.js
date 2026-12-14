@@ -34,7 +34,7 @@ const rideFacts = (v, x, staff = false) => x.noPin ? `<p class="notice">${t('map
 const pinMap = (v, pos, name, bad) => `<div class="map-box">${CityMap.svg(v.city, { venue: v, pin: pos, bad, attrs: pinAttrs(name, pos), label: t('map.pinLabel'), id: 'map-' + name })}</div>`;
 const servicePicker = v => UI.segment(Cart.services(v).map(s => [s, t('type.' + s), CHANNEL_ICON[s]]), state.cart.type, 'cartType', 'block');
 /** Dine-in only venue opened without scanning a table code. */
-const needsTable = v => !Cart.services(v).length ? t('venue.tableOnlyNotice') : '';
+const needsTable = v => !Cart.services(v).length ? t(v.dineIn ? 'venue.tableOnlyNotice' : 'book.menuOnly') : '';
 
 Actions.cartQty = d => { const l = state.cart.lines[d.n]; if (!l) return; l.qty = Math.min(20, l.qty + Number(d.step)); if (l.qty < 1) state.cart.lines.splice(d.n, 1); if (!state.cart.lines.length) Cart.clear(); Store.save(); render(); };
 Actions.cartClear = () => UI.confirm(t('cart.clearTitle'), t('cart.clearText'), t('cart.clear'), 'cartClearYes', {}, 'danger');

@@ -167,7 +167,7 @@ const PROMO_KINDS = ['percent', 'amount', 'delivery'];
 const Promos = {
   find: (v, code) => v.promos.find(p => p.code === String(code).trim().toUpperCase()) || null,
   uses: (v, p) => state.orders.filter(o => o.venueId === v.id && o.promo === p.code && !['rejected', 'cancelled'].includes(o.status)),
-  status(v, p) { return !p.active ? 'off' : p.until && p.until < startOfDay() ? 'ended' : p.limit && this.uses(v, p).length >= p.limit ? 'used' : 'on'; },
+  status(v, p) { return !p.active || !Modules.on(v, 'promotions') ? 'off' : p.until && p.until < startOfDay() ? 'ended' : p.limit && this.uses(v, p).length >= p.limit ? 'used' : 'on'; },
   /** Codes shown on the venue page, for one service or for all of them. */
   shown: (v, type = '') => v.promos.filter(p => p.open && Promos.status(v, p) === 'on' && (!type || worksFor(p.where, type))),
   /** Why a code does not work here, as a text key; empty when it does. */

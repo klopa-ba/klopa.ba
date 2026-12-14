@@ -8,7 +8,7 @@ const entryTypes = v => [v.dineIn && v.tables.length ? 'dinein' : '', v.pickup ?
 
 Pages.business.new = tableId => {
   const v = myVenue(), types = entryTypes(v); if (Entry.venueId !== v.id) { Entry.clear(); Entry.venueId = v.id; }
-  if (!types.length || !v.items.some(i => i.available)) return workTitle(t('entry.title')) + UI.empty(t('entry.noneTitle'), t('entry.noneText'), `<a class="btn" href="#business/settings">${t('biz.settings')}</a>`);
+  if (!types.length || !v.items.some(i => i.available)) return workTitle(t('entry.title')) + UI.empty(t('entry.noneTitle'), t('entry.noneText'), `<a class="btn" href="#business/modules">${t('mod.title')}</a>`);
   if (tableId && Tables.get(v, tableId) && !Entry.lines.length) { Entry.type = 'dinein'; Entry.tableId = tableId; }
   if (!types.includes(Entry.type)) Entry.type = types[0]; if (Entry.type === 'dinein' && !Tables.get(v, Entry.tableId)) Entry.tableId = v.tables[0].id;
   Entry.lines = Entry.lines.filter(l => Cart.detail(l, v));

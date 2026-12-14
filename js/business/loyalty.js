@@ -4,7 +4,7 @@
 
 const placeRadios = (name, value, label) => `<fieldset class="stack tight"><legend class="label">${label}</legend><div class="radio-cards">${PLACES.map(k => `<label class="radio-card"><input type="radio" name="${name}" value="${k}" ${value === k ? 'checked' : ''}><span><strong>${t('place.' + k)}</strong><br><small>${t(`loy.${name}.${k}`)}</small></span></label>`).join('')}</div></fieldset>`;
 /** The venue asks for tables or online orders that it does not have. */
-const loyaltyGap = v => [v.loyalty.earnIn, v.loyalty.useIn].includes('venue') && !v.dineIn ? `<p class="notice amber" style="margin-bottom:16px">${t('loy.needTables')} <a class="link" href="#business/tables">${t('biz.tables')}</a></p>` : [v.loyalty.earnIn, v.loyalty.useIn].includes('online') && !v.delivery && !v.pickup ? `<p class="notice amber" style="margin-bottom:16px">${t('loy.needOnline')} <a class="link" href="#business/settings">${t('biz.settings')}</a></p>` : '';
+const loyaltyGap = v => [v.loyalty.earnIn, v.loyalty.useIn].includes('venue') && !v.dineIn ? `<p class="notice amber" style="margin-bottom:16px">${t('loy.needTables')} <a class="link" href="#business/tables">${t('biz.tables')}</a></p>` : [v.loyalty.earnIn, v.loyalty.useIn].includes('online') && !v.delivery && !v.pickup ? `<p class="notice amber" style="margin-bottom:16px">${t('loy.needOnline')} <a class="link" href="#business/modules">${t('mod.title')}</a></p>` : '';
 
 Pages.business.loyalty = () => {
   const v = myVenue(), r = v.loyalty, cards = state.cards.filter(c => c.venueId === v.id).sort((a, b) => b.stamps - a.stamps || b.visits - a.visits);

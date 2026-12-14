@@ -75,6 +75,7 @@ function art(spec, cls = '') {
 
 /* Line icons, 24 x 24 */
 const ICONS = {
+  calendar: '<rect x="3.500" y="5" width="17" height="15.500" rx="2.500"/><path d="M3.500 10h17M8 2.800V7M16 2.800V7M8.500 14.500l2.300 2.300 4.200-4.300"/>', modules: '<rect x="2.500" y="4" width="19" height="7" rx="3.500"/><circle cx="18" cy="7.500" r="1.200"/><rect x="2.500" y="13.500" width="19" height="7" rx="3.500"/><circle cx="6" cy="17" r="1.200"/>',
   home: '<path d="m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>', search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
   pin: '<path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="9" r="2.5"/>', cart: '<path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/>',
   receipt: '<path d="M5 3v18l2.3-1.6L9.700 21l2.300-1.600L14.300 21l2.400-1.600L19 21V3z"/><path d="M9 8h6M9 12h6"/>', heart: '<path d="M12 20S4 15 4 9a4.200 4.200 0 0 1 8-2 4.200 4.200 0 0 1 8 2c0 6-8 11-8 11Z"/>',

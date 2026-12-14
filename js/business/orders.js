@@ -7,17 +7,17 @@ const myOrders = () => Orders.of(myVenue().id);
 /* ---------------- Workspace frame for Business and Admin ---------------- */
 function workspaceLayout(body) {
   const biz = Route.role === 'business', v = biz ? myVenue() : null;
-  const nav = biz ? [
-    ['home', 'grid', 'biz.dashboard'], ['orders', 'board', 'biz.orders', myOrders().filter(o => o.status === 'new').length], ['tables', 'table', 'biz.tables', v.dineIn ? Tables.calls(v).length : 0], ['history', 'history', 'biz.history'], ['menu', 'menu', 'biz.menu'], ['promotions', 'percent', 'biz.promotions'], ['marketing', 'megaphone', 'mkt.title'], ['messages', 'send', 'msg.title'], ['delivery', 'map', 'biz.delivery'], ['reports', 'chart', 'biz.reports'], ['loyalty', 'gift', 'biz.loyalty'], ['cash', 'cash', 'biz.cash'],
-    ['reviews', 'star', 'biz.reviews', state.reviews.filter(r => r.venueId === v.id && !r.reply && !r.seeded).length], ['settings', 'gear', 'biz.settings'],
+  const nav = (biz ? [
+    ['home', 'grid', 'biz.dashboard'], ['orders', 'board', 'biz.orders', myOrders().filter(o => o.status === 'new').length], ['reservations', 'calendar', 'biz.reservations', Bookings.waiting(v).length], ['tables', 'table', 'biz.tables', v.dineIn ? Tables.calls(v).length : 0], ['history', 'history', 'biz.history'], ['menu', 'menu', 'biz.menu'], ['promotions', 'percent', 'biz.promotions'], ['marketing', 'megaphone', 'mkt.title'], ['messages', 'send', 'msg.title'], ['delivery', 'map', 'biz.delivery'], ['reports', 'chart', 'biz.reports'], ['loyalty', 'gift', 'biz.loyalty'], ['cash', 'cash', 'biz.cash'],
+    ['reviews', 'star', 'biz.reviews', state.reviews.filter(r => r.venueId === v.id && !r.reply && !r.seeded).length], ['modules', 'modules', 'mod.title'], ['settings', 'gear', 'biz.settings'],
   ] : [
     ['home', 'grid', 'adm.dashboard'], ['venues', 'store', 'adm.venues', state.venues.filter(x => x.status === 'pending').length], ['orders', 'receipt', 'adm.orders'], ['customers', 'users', 'adm.customers'],
     ['catalog', 'tags', 'adm.catalog'], ['marketing', 'megaphone', 'adm.marketing', [...state.promoRequests, ...state.abuse].filter(x => ['pending', 'open'].includes(x.status)).length], ['promotions', 'image', 'ban.banners'], ['complaints', 'flag', 'adm.complaints', state.complaints.filter(x => x.status === 'open').length], ['settings', 'gear', 'adm.settings'],
-  ];
+  ]).filter(([page]) => !biz || Modules.inMenu(v, page));
   return `<div class="workspace ${biz && Route.page === 'orders' ? 'rail' : ''}" id="workspace"><button class="scrim" data-act="navToggle" aria-label="${t('common.close')}" tabindex="-1"></button>
     <aside class="sidebar"><a href="#${Route.role}/home">${UI.logo()}</a><nav class="side-nav" aria-label="${t('nav.main')}">${nav.map(([p, ic, label, n]) => `<a href="#${Route.role}/${p}" class="${Route.page === p ? 'active' : ''}" ${Route.page === p ? 'aria-current="page"' : ''} title="${t(label)}">${icon(ic)}<span>${t(label)}</span>${UI.count(n)}</a>`).join('')}</nav>
       <div class="side-foot">${biz ? `<strong>${esc(v.owner)}</strong><br><small>${t('biz.owner')}</small>` : `<strong>${t('adm.platform')}</strong><br><small>klopa.ba</small>`}</div></aside>
-    <div><header class="work-head">${UI.iconBtn('burger', t('nav.menu'), 'navToggle', { cls: 'menu-toggle' })}${biz ? `<select id="venue-pick" aria-label="${t('biz.pick')}" data-change="pickVenue">${UI.options(state.venues.filter(x => x.status !== 'rejected').map(x => [x.id, x.name]), v.id)}</select>${v.status === 'active' ? UI.toggle(t(v.accepting ? 'biz.accepting' : 'biz.paused'), 'accepting', v.accepting) : UI.pill(t('vstatus.' + v.status), venueTone[v.status])}` : `<strong>${t('adm.platform')}</strong>`}<span class="grow"></span>${biz && v.status === 'active' ? `<a class="btn small ink" href="#business/new">${icon('plus')}${t('entry.title')}</a>` : ''}${biz ? `<a class="link hide-mobile" href="#customer/venue/${v.id}">${t('biz.publicPage')}</a>` : ''}<div class="head-tools">${langSwitch()}${Feed.bell()}${accountMenu()}</div></header><main class="work-body">${biz && v.status === 'pending' ? `<p class="notice amber" style="margin-bottom:16px">${t('biz.pendingNotice')}</p>` : ''}${body}</main></div></div>`;
+    <div><header class="work-head">${UI.iconBtn('burger', t('nav.menu'), 'navToggle', { cls: 'menu-toggle' })}${biz ? `<select id="venue-pick" aria-label="${t('biz.pick')}" data-change="pickVenue">${UI.options(state.venues.filter(x => x.status !== 'rejected').map(x => [x.id, x.name]), v.id)}</select>${v.status === 'active' ? UI.toggle(t(v.accepting ? 'biz.accepting' : 'biz.paused'), 'accepting', v.accepting) : UI.pill(t('vstatus.' + v.status), venueTone[v.status])}` : `<strong>${t('adm.platform')}</strong>`}<span class="grow"></span>${biz && v.status === 'active' && Modules.takesOrders(v) ? `<a class="btn small ink" href="#business/new">${icon('plus')}${t('entry.title')}</a>` : ''}${biz ? `<a class="link hide-mobile" href="#customer/venue/${v.id}">${t('biz.publicPage')}</a>` : ''}<div class="head-tools">${langSwitch()}${Feed.bell()}${accountMenu()}</div></header><main class="work-body">${biz && v.status === 'pending' ? `<p class="notice amber" style="margin-bottom:16px">${t('biz.pendingNotice')}</p>` : ''}${body}</main></div></div>`;
 }
 const venueTone = { active: 'green', pending: 'amber', suspended: 'red', rejected: '' };
 const workTitle = (title, sub = '', actions = '') => `<header class="work-title"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div><div class="row wrap">${actions}</div></header>`;
@@ -30,7 +30,7 @@ Pages.business.home = () => {
   const v = myVenue(), all = myOrders(), today = Stats.onDay(all, startOfDay()), done = Stats.completed(today), revenue = sum(Stats.paid(today), o => o.total), yesterday = Stats.revenue(Stats.onDay(all, addDays(startOfDay(), -1)));
   const live = all.filter(Orders.isLive), week = Stats.perDay(all, 14), top = Stats.topItems(Stats.between(all, addDays(startOfDay(), -29)), 6), rating = Venues.rating(v);
   const month = Stats.between(all, addDays(startOfDay(), -29)), hours = Array.from({ length: 24 }, (_, h) => ({ h, value: month.filter(o => new Date(o.createdAt).getHours() === h).length })), used = hours.filter(x => x.value), range = used.length ? hours.slice(used[0].h, used.at(-1).h + 1) : [];
-  return workTitle(t('biz.hello', { n: esc(v.owner.split(' ')[0]) }), t('biz.helloSub'), `<a class="btn light" href="#business/reports">${icon('chart')}${t('biz.reports')}</a><a class="btn" href="#business/orders">${icon('board')}${t('biz.openBoard')}</a>`) +
+  return workTitle(t('biz.hello', { n: esc(v.owner.split(' ')[0]) }), t('biz.helloSub'), `${Modules.on(v, 'reports') ? `<a class="btn light" href="#business/reports">${icon('chart')}${t('biz.reports')}</a>` : ''}<a class="btn" href="#business/orders">${icon('board')}${t('biz.openBoard')}</a>`) +
     `<div class="kpis">${UI.kpi(t('biz.todayOrders'), today.length, t('biz.liveNow', { n: live.length }))}${UI.kpi(t('biz.todayCash'), km(revenue), t('biz.yesterday', { n: km(yesterday) }))}${UI.kpi(t('biz.average'), km(done.length ? Stats.revenue(today) / done.length : 0), t('biz.completedToday', { n: done.length }))}${UI.kpi(t('biz.rating'), rating.count ? num(rating.avg, 1) + ' ★' : '–', plural(rating.count, 'reviews'))}</div>
     <div class="grid-2 wide-left"><section class="panel"><div class="panel-head"><div><h2>${t('biz.chartRevenue')}</h2><p>${t('biz.chartRevenueSub')}</p></div></div>${UI.bars(week.map(d => { const value = Stats.revenue(d.orders); return { value, show: km(value), label: fmtDate(d.day).replace('. ', '.'), day: d.day, n: Stats.completed(d.orders).length }; }), { label: t('biz.chartRevenue'), tip: x => `${fmtDate(x.day)}\n${x.show}\n${plural(x.n, 'orders')}` })}</section>
       <section class="panel"><div class="panel-head"><div><h2>${t('biz.topItems')}</h2><p>${t('common.last30')}</p></div></div>${top.length ? UI.hbars(top.map(x => ({ label: L(x), value: x.qty, tip: km(x.value) })), t('biz.topItems')) : `<p class="muted sm">${t('common.nothing')}</p>`}</section></div>
@@ -44,8 +44,9 @@ const Board = {
   fresh: new Set(),
   filter: '', // '' = all, or one of CHANNELS
   calls: null, // table calls already announced
+  books: null, // reservations already announced
   shown: '', // table the page has already scrolled to
-  reset() { this.known = null; this.calls = null; this.fresh.clear(); },
+  reset() { this.known = null; this.calls = null; this.books = null; this.fresh.clear(); },
   /** Alerts about new orders while the presenter is in the Business role. */
   announce() {
     const ids = myOrders().filter(o => o.status === 'new').map(o => o.id);
@@ -53,9 +54,11 @@ const Board = {
     this.known = new Set([...(this.known || []), ...ids]);
     const calls = Tables.calls(myVenue()), ring = this.calls ? calls.filter(c => !this.calls.has(c.id)) : [];
     this.calls = new Set(calls.map(c => c.id));
-    const v = myVenue(); let wait = 0;
-    if (ring.length) { const c = ring.at(-1); UI.beep(v.sounds.call); wait = 1.3; UI.toast(t('table.alert.' + c.kind, { n: Tables.get(myVenue(), c.tableId)?.name }), true); }
-    if (!news.length) return ring.length > 0;
+    const v = myVenue(), booked = Bookings.of(v).filter(b => b.source === 'app'), newest = this.books ? booked.filter(b => !this.books.has(b.id)).at(-1) : null; let wait = 0;
+    this.books = new Set(booked.map(b => b.id));
+    if (newest) { UI.beep(v.sounds.online); wait = 1.3; UI.toast(`${t('feed.book')}: ${newest.name}, ${fmtWhen(newest.at)}, ${plural(newest.guests, 'guests')}`, true); }
+    if (ring.length) { const c = ring.at(-1); UI.beep(v.sounds.call, wait); wait += 1.3; UI.toast(t('table.alert.' + c.kind, { n: Tables.get(myVenue(), c.tableId)?.name }), true); }
+    if (!news.length) return ring.length > 0 || Boolean(newest);
     news.forEach(id => { this.fresh.add(id); setTimeout(() => this.fresh.delete(id), 4000); });
     const list = news.map(Orders.get), o = list.at(-1);
     // Online orders and tables sound different, so staff know where to look without reading.
