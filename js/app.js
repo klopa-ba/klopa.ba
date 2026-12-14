@@ -1,0 +1,89 @@
+'use strict';
+/* Start-up: router, demo bar, event handling and live sync between browser tabs. */
+
+const Route = { role: 'customer', page: 'home', param: '' };
+const Layouts = { customer: customerLayout, business: workspaceLayout, admin: workspaceLayout };
+
+/* ---------------- Demo bar (always on top) ---------------- */
+const demoBar = () => `<div class="demo-bar"><span class="demo-tag">DEMO</span><div class="role-switch" role="group" aria-label="${t('demo.roles')}">${['customer', 'business', 'admin'].map(r => `<button class="${Route.role === r ? 'active' : ''}" aria-pressed="${Route.role === r}" data-act="role" data-to="${r}">${t('demo.' + r)}</button>`).join('')}</div><button class="demo-reset" data-act="resetAsk">${t('demo.reset')}</button></div>`;
+const langSwitch = () => state.settings.english ? `<div class="segment lang-switch" role="group" aria-label="${t('nav.language')}">${['bs', 'en'].map(l => `<button class="${state.lang === l ? 'active' : ''}" aria-pressed="${state.lang === l}" data-act="lang" data-to="${l}">${l.toUpperCase()}</button>`).join('')}</div>` : '';
+
+const lastPage = {}; // where each role was left, so switching roles returns to the same place
+Actions.role = d => { const [page, param] = lastPage[d.to] || ['home']; go(d.to, page, param); };
+Actions.lang = d => { state.lang = d.to; Store.save(); render(); };
+Actions.resetAsk = () => UI.confirm(t('demo.resetTitle'), t('demo.resetText'), t('demo.reset'), 'resetYes', {}, 'danger');
+Actions.resetYes = () => { Store.reset(); checkout = null; cashDay = null; Board.reset(); Object.keys(lastPage).forEach(k => delete lastPage[k]); UI.closeModal(); go('customer', 'home'); UI.toast(t('demo.resetDone')); };
+
+/* ---------------- Router: #role/page/param ---------------- */
+function go(role, page = 'home', param = '') {
+  const hash = `#${role}/${page}${param ? '/' + encodeURIComponent(param) : ''}`;
+  if (location.hash === hash) { render(); return; }
+  location.hash = hash; route();
+}
+let routed = null;
+function route() {
+  if (routed === location.hash) return; // already handled by go()
+  routed = location.hash;
+  let [role, page, param] = location.hash.slice(1).split('/');
+  // Direct venue link: index.html?venue=pizzeria-roma
+  const direct = new URLSearchParams(location.search).get('venue');
+  if (!role && direct) [role, page, param] = ['customer', 'venue', direct];
+  if (!Pages[role]) role = 'customer'; if (!Pages[role][page]) page = 'home';
+  if (role !== Route.role) Board.reset();
+  Object.assign(Route, { role, page, param: param ? decodeURIComponent(param) : '' }); lastPage[role] = [page, Route.param];
+  UI.closeModal(); render(); window.scrollTo(0, 0);
+}
+
+/** Draws the current page. Keeps the cursor, scroll position and open scroll areas. */
+function render() {
+  const active = document.activeElement, focusId = active?.id && $('#app').contains(active) ? active.id : null;
+  let caret = null; try { caret = focusId ? active.selectionStart : null; } catch { /* some inputs have no caret */ }
+  const scrolls = $$('[data-keep-scroll]').map(el => [el.dataset.keepScroll, el.scrollLeft]), y = window.scrollY;
+  if (Route.role === 'customer') Cart.prune();
+  document.documentElement.lang = state.lang;
+  $('#app').innerHTML = demoBar() + Layouts[Route.role](Pages[Route.role][Route.page](Route.param));
+  document.title = `Klopa · ${$('#app h1')?.textContent || t('demo.' + Route.role)}`;
+  scrolls.forEach(([k, left]) => { const el = $(`[data-keep-scroll="${k}"]`); if (el) el.scrollLeft = left; });
+  if (window.scrollY !== y) window.scrollTo(0, y);
+  if (focusId) { const el = document.getElementById(focusId); el?.focus({ preventScroll: true }); try { if (caret != null) el?.setSelectionRange(caret, caret); } catch { /* no caret */ } }
+  Mounted[`${Route.role}/${Route.page}`]?.();
+}
+
+/* ---------------- Events: one listener each, details in Actions / Changes / Inputs / Forms ---------------- */
+/** Takes over another tab's changes first, so no tab overwrites newer data. */
+const fresh = run => { Store.pull(); run(); };
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (el && !el.disabled) { if (el.tagName !== 'INPUT') e.preventDefault(); fresh(() => Actions[el.dataset.act]?.(el.dataset, el)); return; }
+  if (e.target.closest('.side-nav a')) $('#workspace')?.classList.remove('nav-open');
+});
+document.addEventListener('change', e => { const n = e.target.dataset?.change; if (n) fresh(() => Changes[n]?.(e.target)); });
+document.addEventListener('input', e => { const n = e.target.dataset?.input; if (n) Inputs[n]?.(e.target); });
+document.addEventListener('submit', e => { e.preventDefault(); const form = e.target, n = form.dataset.form; if (n) fresh(() => Forms[n]?.(Object.fromEntries(new FormData(form)), form)); });
+$('#modal').addEventListener('click', e => { if (e.target !== e.currentTarget) return; const r = e.target.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) UI.closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#workspace')?.classList.remove('nav-open'); });
+window.addEventListener('hashchange', route);
+
+/* ---------------- Live updates ---------------- */
+/** True while someone is typing, so a background refresh never wipes a half-filled form. */
+const isTyping = () => $('#modal').open || Boolean(document.activeElement?.closest?.('#app form'));
+let waitingRender = false;
+function syncTabs() {
+  if (Store.pull()) waitingRender = true;
+  if (!waitingRender) return;
+  if (Route.role === 'business') Board.announce();
+  if (!isTyping()) { waitingRender = false; render(); }
+}
+window.addEventListener('storage', syncTabs);
+setInterval(() => {
+  syncTabs();
+  // Waiting-time counters tick without redrawing the page.
+  $$('[data-wait]').forEach(el => {
+    const o = Orders.get(el.dataset.wait); if (!o) return;
+    const m = Orders.waitMins(o), limit = state.settings.lateMinutes;
+    el.textContent = `${m} min`; el.className = `timer ${m >= limit ? 'late' : m >= limit * .6 ? 'warn' : ''}`; el.closest('.ticket')?.classList.toggle('late', m >= limit);
+  });
+}, 1500);
+
+Store.load();
+route();

@@ -1,0 +1,85 @@
+'use strict';
+/* Business: menu editor - categories, dishes, photos, allergens and option groups. */
+
+let menuQuery = '';
+
+Pages.business.menu = () => {
+  const v = myVenue(), q = fold(menuQuery), off = v.items.filter(i => !i.available).length;
+  return workTitle(t('biz.menu'), `${plural(v.items.length, 'items')}${off ? ', ' + t('menu.offN', { n: off }) : ''}`, `${UI.btn(t('menu.groups'), 'groupsOpen', { cls: 'light' })}${UI.btn(t('menu.addCategory'), 'categoryOpen', { cls: 'light' })}${UI.btn(t('menu.addItem'), 'itemOpen', { ic: 'plus' })}`) +
+    `<div class="filter-bar"><input class="input grow" id="menu-q" type="search" data-input="menuSearch" value="${esc(menuQuery)}" placeholder="${t('menu.search')}" aria-label="${t('menu.search')}"></div><div class="stack">` +
+    (v.categories.map((c, n) => {
+      const items = v.items.filter(i => i.cat === c.id && (!q || fold(i.name + ' ' + i.nameEn).includes(q))); if (q && !items.length) return '';
+      return `<section class="panel"><div class="panel-head"><h2>${esc(L(c))} <span class="muted sm">${items.length}</span></h2><div class="row" style="gap:6px">${n ? UI.iconBtn('up', t('menu.moveUp'), 'categoryMove', { id: c.id, step: -1 }) : ''}${n < v.categories.length - 1 ? UI.iconBtn('down', t('menu.moveDown'), 'categoryMove', { id: c.id, step: 1 }) : ''}${UI.iconBtn('edit', t('menu.editCategory'), 'categoryOpen', { id: c.id })}${UI.iconBtn('trash', t('menu.deleteCategory'), 'categoryDelete', { id: c.id })}${UI.iconBtn('plus', t('menu.addItem'), 'itemOpen', { cat: c.id })}</div></div>
+        ${items.map(i => `<div class="menu-row ${i.available ? '' : 'off'}">${UI.thumb(i, 'sm')}<div class="grow"><strong>${esc(L(i))}</strong><br><small>${esc(L(i, 'desc'))}</small></div><strong class="num">${km(i.price)}</strong>${UI.toggle(t(i.available ? 'menu.available' : 'menu.unavailable'), 'itemAvailable', i.available, { id: i.id })}${UI.iconBtn('edit', `${t('common.edit')}: ${L(i)}`, 'itemOpen', { id: i.id })}${UI.iconBtn('trash', `${t('common.delete')}: ${L(i)}`, 'itemDelete', { id: i.id })}</div>`).join('') || `<p class="muted sm">${t('menu.emptyCategory')}</p>`}</section>`;
+    }).join('') || UI.empty(t('menu.noneTitle'), t('menu.noneText'), UI.btn(t('menu.addCategory'), 'categoryOpen'), 'bread')) + '</div>';
+};
+Inputs.menuSearch = el => { menuQuery = el.value; render(); };
+Changes.itemAvailable = el => { const i = byId(myVenue().items, el.dataset.id); i.available = el.checked; Store.save(); render(); UI.toast(t(el.checked ? 'menu.nowOn' : 'menu.nowOff', { n: L(i) })); };
+
+/* ---- Categories ---- */
+Actions.categoryOpen = d => { const c = byId(myVenue().categories, d.id) || {}; UI.modal(t(c.id ? 'menu.editCategory' : 'menu.addCategory'), `<form data-form="category" data-id="${c.id || ''}"><div class="field-row">${UI.field(t('common.nameBs'), 'name', c.name)}${UI.field(t('common.nameEn'), 'nameEn', c.nameEn)}</div>${UI.error()}<div class="modal-foot">${UI.btn(t('common.back'), 'close', { cls: 'light' })}${UI.submit(t('common.save'))}</div></form>`); };
+Forms.category = (d, form) => {
+  if (d.name.trim().length < 2) return formError(form, t('error.name'));
+  const v = myVenue(), c = byId(v.categories, form.dataset.id), values = { name: d.name.trim(), nameEn: d.nameEn.trim() };
+  if (c) Object.assign(c, values); else v.categories.push({ id: newId('k'), ...values });
+  Store.save(); UI.closeModal(); render(); UI.toast(t('common.saved'));
+};
+Actions.categoryMove = d => { const list = myVenue().categories, i = list.findIndex(c => c.id === d.id), j = i + Number(d.step); if (i < 0 || !list[j]) return; [list[i], list[j]] = [list[j], list[i]]; Store.save(); render(); };
+Actions.categoryDelete = d => { const v = myVenue(), n = v.items.filter(i => i.cat === d.id).length; if (n) { UI.toast(t('menu.categoryNotEmpty', { n: plural(n, 'items') })); return; } UI.confirm(t('menu.deleteCategory'), esc(L(byId(v.categories, d.id))), t('common.delete'), 'categoryDeleteYes', { id: d.id }, 'danger'); };
+Actions.categoryDeleteYes = d => { const v = myVenue(); v.categories = v.categories.filter(c => c.id !== d.id); Store.save(); UI.closeModal(); render(); };
+
+/* ---- Dishes ---- */
+let itemPhoto = null; // photo chosen in the open form (small JPEG as text)
+Actions.itemOpen = d => {
+  const v = myVenue(), i = byId(v.items, d.id) || { cat: d.cat, art: 'mixed', allergens: [], groups: [], available: true, price: '' }; itemPhoto = i.photo || null;
+  if (!v.categories.length) { UI.toast(t('menu.categoryFirst')); return; }
+  UI.modal(t(i.id ? 'menu.editItem' : 'menu.addItem'), `<form data-form="item" data-id="${i.id || ''}" novalidate>
+    <div class="row top"><span id="item-preview">${UI.thumb(i)}</span><div class="stack tight grow"><label class="label" for="f-photo">${t('menu.photo')}</label><input id="f-photo" type="file" accept="image/*" data-change="itemPhoto"><div class="field">${`<select name="art" aria-label="${t('menu.drawing')}" data-change="itemArt">${UI.options([...new Set([i.art, ...Object.values(DISHES).map(x => x.art)])].map(a => [a, artLabel(a)]), i.art)}</select>`}<small>${t('menu.photoHint')}</small></div></div></div>
+    <div class="field-row">${UI.field(t('common.nameBs'), 'name', i.name)}${UI.field(t('common.nameEn'), 'nameEn', i.nameEn)}</div>
+    <div class="field-row">${UI.select(t('menu.category'), 'cat', v.categories.map(c => [c.id, L(c)]), i.cat)}${UI.money(t('menu.price'), 'price', i.price)}</div>
+    ${UI.area(t('menu.descBs'), 'desc', i.desc, { attrs: 'maxlength="160"' })}${UI.field(t('menu.descEn'), 'descEn', i.descEn)}
+    <fieldset class="stack tight"><legend class="label">${t('dish.allergens')}</legend><div class="checks">${Object.entries(ALLERGENS).map(([k, a]) => UI.check(a[isEnglish() ? 1 : 0], 'allergens', k, i.allergens.includes(k))).join('')}</div></fieldset>
+    <fieldset class="stack tight"><legend class="label">${t('menu.groups')}</legend><div class="checks">${v.optionGroups.map(g => UI.check(L(g), 'groups', g.id, i.groups.includes(g.id))).join('') || `<p class="muted sm">${t('menu.noGroups')}</p>`}</div></fieldset>
+    <label class="check"><input type="checkbox" name="available" ${i.available ? 'checked' : ''}>${t('menu.available')}</label>${UI.error()}<div class="modal-foot">${UI.btn(t('common.back'), 'close', { cls: 'light' })}${UI.submit(t('common.save'))}</div></form>`);
+};
+/** Name of a drawing = first dish that uses it. */
+const artLabel = a => L(Object.values(DISHES).find(x => x.art === a) || { name: a });
+Changes.itemArt = el => { itemPhoto = null; $('#item-preview').innerHTML = UI.thumb({ art: el.value }); };
+/** Shrinks the photo in the browser so it fits in localStorage. */
+Changes.itemPhoto = el => {
+  const file = el.files[0]; if (!file) return;
+  const img = new Image(), url = URL.createObjectURL(file);
+  img.onload = () => { const side = Math.min(img.width, img.height), c = document.createElement('canvas'); c.width = c.height = 320; c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 320, 320); itemPhoto = c.toDataURL('image/jpeg', .78); URL.revokeObjectURL(url); const p = $('#item-preview'); if (p) p.innerHTML = UI.thumb({ photo: itemPhoto }); };
+  img.onerror = () => { URL.revokeObjectURL(url); UI.toast(t('menu.badPhoto')); };
+  img.src = url;
+};
+Forms.item = (d, form) => {
+  const v = myVenue(), price = parseMoney(d.price), all = new FormData(form);
+  if (d.name.trim().length < 2) return formError(form, t('error.name')); if (!(price > 0 && price < 1000)) return formError(form, t('error.price'));
+  const values = { name: d.name.trim(), nameEn: d.nameEn.trim(), desc: d.desc.trim(), descEn: d.descEn.trim(), cat: d.cat, price, art: d.art, photo: itemPhoto, allergens: all.getAll('allergens'), groups: all.getAll('groups'), available: Boolean(d.available) };
+  const i = byId(v.items, form.dataset.id); if (i) Object.assign(i, values); else v.items.push({ id: newId('i'), ...values });
+  Store.save(); UI.closeModal(); render(); UI.toast(t('common.saved'));
+};
+Actions.itemDelete = d => UI.confirm(t('menu.deleteItem'), esc(L(byId(myVenue().items, d.id))), t('common.delete'), 'itemDeleteYes', { id: d.id }, 'danger');
+Actions.itemDeleteYes = d => { const v = myVenue(); v.items = v.items.filter(i => i.id !== d.id); Store.save(); UI.closeModal(); render(); UI.toast(t('common.deleted')); };
+
+/* ---- Option groups (size, extras...) ---- */
+Actions.groupsOpen = () => {
+  const v = myVenue();
+  UI.modal(t('menu.groups'), `${v.optionGroups.map(g => `<div class="list-line"><div class="grow"><strong>${esc(L(g))}</strong> ${UI.pill(t(g.type === 'single' ? 'menu.single' : 'menu.multi'))}<br><small>${g.choices.map(c => esc(L(c)) + (c.price ? ` +${km(c.price)}` : '')).join(', ')}</small></div>${UI.iconBtn('edit', `${t('common.edit')}: ${L(g)}`, 'groupOpen', { id: g.id })}${UI.iconBtn('trash', `${t('common.delete')}: ${L(g)}`, 'groupDelete', { id: g.id })}</div>`).join('') || `<p class="muted">${t('menu.noGroups')}</p>`}<div class="modal-foot">${UI.btn(t('menu.addGroup'), 'groupOpen', { ic: 'plus' })}</div>`, { sub: t('menu.groupsSub') });
+};
+Actions.groupOpen = d => {
+  const g = byId(myVenue().optionGroups, d.id) || { type: 'single', choices: [] };
+  UI.modal(t(g.id ? 'menu.editGroup' : 'menu.addGroup'), `<form data-form="group" data-id="${g.id || ''}"><div class="field-row">${UI.field(t('common.nameBs'), 'name', g.name)}${UI.field(t('common.nameEn'), 'nameEn', g.nameEn)}</div>${UI.select(t('menu.groupType'), 'type', [['single', t('menu.single')], ['multi', t('menu.multi')]], g.type)}${UI.area(t('menu.choices'), 'choices', g.choices.map(c => `${c.name} | ${c.nameEn || ''} | ${num(c.price, 2)}`).join('\n'), { hint: t('menu.choicesHint'), attrs: 'rows="6"' })}${UI.error()}<div class="modal-foot">${UI.btn(t('common.back'), 'groupsOpen', { cls: 'light' })}${UI.submit(t('common.save'))}</div></form>`);
+};
+Forms.group = (d, form) => {
+  const v = myVenue(), g = byId(v.optionGroups, form.dataset.id);
+  if (d.name.trim().length < 2) return formError(form, t('error.name'));
+  const choices = d.choices.split('\n').map(x => x.trim()).filter(Boolean).map((line, n) => { const parts = line.split('|').map(x => x.trim()), price = parts.length > 1 ? parseMoney(parts.at(-1) || 0) : 0; return { id: g?.choices.find(c => c.name === parts[0])?.id || newId('o') + n, name: parts[0], nameEn: parts.length > 2 ? parts[1] : '', price }; });
+  if (!choices.length || choices.some(c => !c.name || !(c.price >= 0))) return formError(form, t('error.choices'));
+  const values = { name: d.name.trim(), nameEn: d.nameEn.trim(), type: d.type, choices };
+  if (g) Object.assign(g, values); else v.optionGroups.push({ id: newId('g'), ...values });
+  Store.save(); render(); Actions.groupsOpen(); UI.toast(t('common.saved'));
+};
+Actions.groupDelete = d => UI.confirm(t('menu.deleteGroup'), t('menu.deleteGroupText'), t('common.delete'), 'groupDeleteYes', { id: d.id }, 'danger');
+Actions.groupDeleteYes = d => { const v = myVenue(); v.optionGroups = v.optionGroups.filter(g => g.id !== d.id); v.items.forEach(i => { i.groups = i.groups.filter(g => g !== d.id); }); Store.save(); render(); Actions.groupsOpen(); };
