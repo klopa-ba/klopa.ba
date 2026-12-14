@@ -35,6 +35,53 @@ const OPTION_GROUPS = [
   ['fishSide', 'Prilog', 'Side', 'single', [['Blitva s krompirom', 'Chard with potatoes', 0], ['Pomfrit', 'Fries', 0], ['Salata', 'Salad', 0]]],
 ];
 
+/* Labels a venue can put on a dish: [bs, en, pill colour] */
+const DISH_LABELS = { hot: ['Ljuto', 'Hot', 'red'], vege: ['Bez mesa', 'Meat-free', 'green'], fresh: ['Novo', 'New', 'blue'], big: ['Za dvoje', 'For two', 'amber'] };
+const LABEL_SEED = { hot: 'diavola,sudzukice,kungpao,curry,tomyum,wedges,krilca', vege: 'margarita,fourcheese,vege,pesto,gnocchi,falafel,vegeburger,noodlesveg,povrce,sirnica,zeljanica,krompirusa,tikvenjaca', fresh: 'gnocchi,quesadilla,teriyaki,trilece', big: 'mijesano' };
+
+/* Ingredients a guest can leave out: "bs:en" pairs. */
+const PART_TEXT = `
+margarita|bosiljak:basil
+capri|šunka:ham, šampinjoni:mushrooms
+fourcheese|gorgonzola:gorgonzola
+diavola|feferoni:chillies, sudžuk:sudžuk
+bosanska|kajmak:kajmak, pečena paprika:roasted pepper
+vege|tikvice:courgette, šampinjoni:mushrooms, kukuruz:sweetcorn, masline:olives
+tuna|crveni luk:red onion, masline:olives
+calzone|šunka:ham, gljive:mushrooms
+carbonara|slanina:bacon, parmezan:parmesan
+cevapi|luk:onion, somun:flatbread
+pljeska|luk:onion, somun:flatbread
+sudzukice|luk:onion
+raznjici|paprika:pepper, luk:onion
+punjena|suho meso:smoked beef, luk:onion
+begova|pavlaka:sour cream, bamija:okra
+klepe|pavlaka:sour cream, bijeli luk:garlic
+shopska|krastavac:cucumber, paprika:pepper, sir:cheese
+cezar|krutoni:croutons, parmezan:parmesan
+grcka|crveni luk:red onion, masline:olives, feta:feta
+piletinasal|kukuruz:sweetcorn, dresing:dressing
+klasik|paradajz:tomato, salata:lettuce, sos:sauce
+cheese|karamelizirani luk:caramelised onion
+bbq|slanina:bacon, BBQ sos:BBQ sauce
+kajmakburger|ajvar:ajvar, pečena paprika:roasted pepper
+chickenburger|kupus salata:coleslaw
+doner|salata:salad, sos:sauce, luk:onion
+durum|povrće:vegetables, sos:sauce
+tortilja|kukuruz:sweetcorn, sir:cheese
+falafel|humus:hummus
+quesadilla|paprika:pepper
+donertanjir|salata:salad, luk:onion
+padthai|kikiriki:peanuts, limeta:lime
+kungpao|kikiriki:peanuts, paprika:pepper
+teriyaki|sezam:sesame
+friedrice|jaja:eggs, grašak:peas
+pastrmka|bijeli luk:garlic
+lignje|tartar sos:tartare sauce
+sendvic|rukola:rocket, sir:cheese
+palacinke|plazma keks:crushed biscuits
+`;
+
 /* id | category | drawing | bs | en | price KM | allergens | option groups | opis | description */
 const DISH_TEXT = `
 margarita|pizza|pizza|Margarita|Margherita|7|g,m|pizzaSize,pizzaExtras|Pelat, mozzarella i svježi bosiljak|Tomato, mozzarella and fresh basil
@@ -168,6 +215,7 @@ sladoled|icecream|icecream|Sladoled, dvije kugle|Two scoops of ice cream|3.5|m,n
 sundae|icecream|icecream|Voćni kup|Fruit sundae|6|m||Sladoled, svježe voće i šlag|Ice cream, fresh fruit and cream
 `;
 
+const PARTS = Object.fromEntries(PART_TEXT.trim().split('\n').map(line => { const [id, list] = line.split('|'); return [id, list.split(', ').map(x => x.split(':'))]; }));
 /** Library as an object: DISHES.margarita = {cat, art, name, nameEn, ...} */
 const DISHES = Object.fromEntries(DISH_TEXT.trim().split('\n').map(line => {
   const [id, cat, art, name, nameEn, price, allergens, groups, desc, descEn] = line.split('|');

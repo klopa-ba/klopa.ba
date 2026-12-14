@@ -9,7 +9,7 @@ const Admin = {
     const slug = fold(d.name).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'objekat'; let id = slug, n = 2; while (Venues.get(id)) id = `${slug}-${n++}`;
     const open = { open: '08:00', close: '22:00' };
     return { id, name: d.name.trim(), city: d.city, type: d.type, cuisines: [], color: colors[0], cover: colors[1], logo: d.name.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase(), art: arts[d.type] || arts.restaurant, owner: d.owner.trim(), phone: d.phone.trim(), address: d.address.trim(), desc: (d.desc || '').trim(), descEn: '',
-      status: state.settings.reviewVenues ? 'pending' : 'active', accepting: true, delivery: true, pickup: true, workflow: 'full', dineIn: false, tables: [], loyalty: newLoyalty(), prep: 20, minOrder: 10, hours: Array.from({ length: 7 }, () => ({ ...open })), holidays: [], zones: [{ id: 'z0', name: 'Centar', fee: 2, mins: 10 }],
+      status: state.settings.reviewVenues ? 'pending' : 'active', accepting: true, delivery: true, pickup: true, workflow: 'full', dineIn: false, tables: [], loyalty: newLoyalty(), prep: 20, limits: { dinein: state.settings.lateMinutes, pickup: state.settings.lateMinutes }, notice: '', noticeEn: '', noticeIn: 'both', sounds: newSounds(), promos: [], hours: Array.from({ length: 7 }, () => ({ ...open })), holidays: [], pos: CityMap.middle(), zones: ZONES.map(n => ({ n, fee: 1 + n, mins: 5 + n * 5, min: 10, free: null })), area: CityMap.rings(CityMap.middle(), ZONE_KM.slice(0, 2)),
       plan: { type: d.plan, value: d.plan === 'subscription' ? state.settings.subscription : state.settings.commission }, featuredUntil: null, ratingBase: { avg: 0, count: 0 }, joined: Date.now(), categories: [], items: [], optionGroups: buildOptionGroups() };
   },
 };

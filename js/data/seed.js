@@ -19,7 +19,11 @@ function buildOptionGroups() {
   return OPTION_GROUPS.map(([id, name, nameEn, type, choices]) => ({ id, name, nameEn, type, choices: choices.map(([n, en, price], i) => ({ id: id + i, name: n, nameEn: en, price })) }));
 }
 
-const newLoyalty = () => ({ active: false, goal: 8, minSpend: 10, kind: 'amount', value: 10, dishId: null });
+/** Minutes a guest should wait at most. Delivery uses the time promised for the zone. */
+const newLimits = () => ({ dinein: 20, pickup: 20 });
+/** Someone without a profile, who orders at a table. Kept on this device only. */
+const newGuest = () => ({ guest: true, name: '', phone: '', city: '', address: '', addressNote: '', pos: null, favorites: [], orders: [], blocked: false });
+const newLoyalty = () => ({ active: false, earnIn: 'both', useIn: 'both', goal: 8, minSpend: 10, kind: 'amount', value: 10, dishId: null });
 /** Tables with their QR codes. Codes are fixed in the demo, so printed cards survive a reset. */
 function buildTables(v, areas) {
   let n = 0; const rnd = seededRandom([...v.id].reduce((s, c) => s * 31 + c.charCodeAt(0) | 0, 7));
@@ -28,21 +32,24 @@ function buildTables(v, areas) {
 
 function buildVenue(v) {
   const span = s => s ? { open: s.split('-')[0], close: s.split('-')[1] } : null;
+  const offer = OFFER_SEED[v.id] || {}, picks = offer.picks || v.menu.split(',').slice(0, 3).map(x => x.split(':')[0]), pos = VENUE_POS[v.id] || CityMap.middle(), zones = ZONES.map((n, i) => { const [fee, mins] = v.zones[i] || [v.zones.at(-1)[0] + n, v.zones.at(-1)[1] + 8]; return { n, fee, mins, min: v.min + i * 3, free: offer.free?.[i] || null }; });
   const items = v.menu.split(',').map(entry => {
     const [id, price] = entry.split(':'), d = DISHES[id];
-    return { id, cat: d.cat, name: d.name, nameEn: d.nameEn, desc: d.desc, descEn: d.descEn, art: d.art, photo: null, price: price ? Number(price) : d.price, allergens: [...d.allergens], groups: [...d.groups], available: true };
+    return { id, cat: d.cat, name: d.name, nameEn: d.nameEn, desc: d.desc, descEn: d.descEn, art: d.art, photo: null, price: price ? Number(price) : d.price, allergens: [...d.allergens], groups: [...d.groups], available: true,
+      was: [offer.sale?.[id]].flat()[0] || null, saleIn: [offer.sale?.[id]].flat()[1] || 'both', recommended: picks.includes(id), labels: Object.keys(LABEL_SEED).filter(k => LABEL_SEED[k].split(',').includes(id)), highlight: offer.notes?.[id]?.[0] || '', highlightEn: offer.notes?.[id]?.[1] || '', parts: (PARTS[id] || []).map(([name, nameEn], i) => ({ id: 'p' + i, name, nameEn })) };
   });
   const dine = DINE_SEED[v.id], loyalty = newLoyalty();
-  if (dine?.loyalty) { const [goal, minSpend, kind, value] = dine.loyalty; Object.assign(loyalty, { active: true, goal, minSpend, kind }, kind === 'dish' ? { value: 0, dishId: value } : { value }); }
+  if (dine?.loyalty) { const [goal, minSpend, kind, value, earnIn = 'venue', useIn = earnIn] = dine.loyalty; Object.assign(loyalty, { active: true, earnIn, useIn, goal, minSpend, kind }, kind === 'dish' ? { value: 0, dishId: value } : { value }); }
   const catIds = [...new Set(items.map(i => i.cat))], used = new Set(items.flatMap(i => i.groups));
   return {
     id: v.id, name: v.name, city: v.city, type: v.type, cuisines: v.cuisines, color: v.color, cover: v.cover, logo: v.logo, art: v.art,
     owner: v.owner, phone: v.phone, address: v.address, desc: v.desc, descEn: v.descEn,
     status: v.status || 'active', accepting: !v.closed, delivery: true, pickup: true,
     workflow: SIMPLE_WORKFLOW.includes(v.id) ? 'simple' : 'full', dineIn: Boolean(dine), tables: dine ? buildTables(v, dine.areas) : [], loyalty,
-    prep: v.prep, minOrder: v.min,
+    prep: v.prep, limits: newLimits(),
     hours: [v.hours[2], v.hours[0], v.hours[0], v.hours[0], v.hours[0], v.hours[0], v.hours[1]].map(span), // index = Date.getDay()
-    holidays: [], zones: v.zones.map(([name, fee, mins], i) => ({ id: 'z' + i, name, fee, mins })),
+    holidays: [], pos, zones, area: CityMap.rings(pos, ZONE_KM.slice(0, v.zones.length)), notice: offer.notice?.[0] || '', noticeEn: offer.notice?.[1] || '', noticeIn: 'both', sounds: newSounds(),
+    promos: (offer.codes || []).map(([code, kind, value, min, max, once, open, where = 'online'], i) => ({ id: 'd' + i, code, where, kind, value, min, max: max || null, once, open, until: addDays(startOfDay(), 21 + i * 20), limit: null, active: true })),
     plan: { type: v.plan[0], value: v.plan[1] }, featuredUntil: v.featured ? addDays(startOfDay(), v.featured) : null,
     ratingBase: { avg: v.rating[0], count: v.rating[1] }, joined: Date.now() - (v.status ? 2 : 200) * DAY,
     categories: catIds.map(id => ({ id, name: MENU_CATEGORIES[id][0], nameEn: MENU_CATEGORIES[id][1] })),
@@ -55,42 +62,49 @@ function buildSeed() {
   const now = Date.now(), today = startOfDay(now);
   const venues = VENUE_SEED.map(buildVenue);
   const customers = [...CUSTOMER_SEED, ...OCCASIONAL_SEED].map(([name, city, noShows], i) => ({
-    id: 'c' + (i + 1), name, city, phone: `06${1 + i % 5} 555 ${String(110 + i * 7)}`, address: STREETS[city][i % STREETS[city].length], addressNote: '',
+    id: 'c' + (i + 1), name, city, phone: `06${1 + i % 5} 555 ${String(110 + i * 7)}`, address: STREETS[city][i % STREETS[city].length], addressNote: '', pos: HOME_POS[city][i % STREETS[city].length].map((n, k) => n + (i * (k ? 7 : 11)) % 23 - 11),
     baseNoShows: noShows, blocked: false, favorites: i ? [] : ['pizzeria-roma', 'kod-nane', 'kafe-panonika'], joined: now - (40 + i * 9) * DAY,
   }));
-  Object.assign(customers[0], { address: 'Slavka Mičića 12', addressNote: 'Drugi sprat, zvono Hodžić' });
+  Object.assign(customers[0], { address: 'Slavka Mičića 12', addressNote: 'Drugi sprat, zvono Hodžić', pos: [386, 240] });
 
   const orders = []; let number = 1000;
   const reasons = ['busy', 'missing', 'closing'];
   /** One historical or live order. `status` is the status it ends in. */
-  const makeOrder = (venue, customer, at, status, { type: fixedType = null, table = null, unpaid = false, atLeast = 0 } = {}) => {
+  const makeOrder = (venue, customer, at, status, { type: fixedType = null, table = null, unpaid = false, atLeast = 0, byPhone = false } = {}) => {
+    const phoned = byPhone && status === 'completed'; // a regular without a profile who called; staff typed the order in
     const items = [], count = 1 + Math.floor(rnd() * 3), mains = venue.items.filter(i => i.price >= 4), small = venue.items.filter(i => i.price < 4);
     for (let i = 0; i < count; i++) {
       const it = pick(mains.length ? mains : venue.items);
       if (items.some(x => x.itemId === it.id)) continue;
-      const options = it.groups.map(id => venue.optionGroups.find(g => g.id === id)).filter(g => g.type === 'single' || rnd() < .25).map(g => { const c = pick(g.choices); return { name: c.name, nameEn: c.nameEn, price: c.price }; });
-      items.push({ itemId: it.id, name: it.name, nameEn: it.nameEn, qty: rnd() < .3 ? 2 : 1, unit: round2(it.price + options.reduce((s, o) => s + o.price, 0)), options, note: '' });
+      const options = it.groups.map(id => venue.optionGroups.find(g => g.id === id)).filter(g => g.type === 'single' || rnd() < .25).map(g => { const c = pick(g.choices); return { name: c.name, nameEn: c.nameEn, price: c.price, ...(g.type === 'single' ? {} : { extra: true }) }; });
+      const without = it.parts.filter(() => rnd() < .12).map(p => ({ name: p.name, nameEn: p.nameEn }));
+      items.push({ itemId: it.id, name: it.name, nameEn: it.nameEn, qty: rnd() < .3 ? 2 : 1, unit: round2(it.price + options.reduce((s, o) => s + o.price, 0)), options, ...(without.length ? { without } : {}), note: '' });
     }
     if (small.length && rnd() < .28) { const it = pick(small); items.push({ itemId: it.id, name: it.name, nameEn: it.nameEn, qty: 1 + Math.floor(rnd() * 2), unit: it.price, options: [], note: '' }); }
+    const past = status === 'completed';
     let subtotal = round2(items.reduce((s, i) => s + i.qty * i.unit, 0));
-    const random = rnd() < .74 ? 'delivery' : 'pickup', type = fixedType || (status === 'delivering' ? 'delivery' : random);
-    const least = type === 'delivery' ? venue.minOrder : atLeast; while (subtotal < least) { items[0].qty++; subtotal = round2(subtotal + items[0].unit); }
-    const zone = pick(venue.zones), fee = type === 'delivery' ? zone.fee : 0, total = round2(subtotal + fee);
+    const random = rnd() < .74 ? 'delivery' : 'pickup', wish = fixedType || (status === 'delivering' ? 'delivery' : random), zone = wish === 'delivery' ? Venues.zoneAt(venue, customer.pos, ZONE_KM[2]) : null, type = wish === 'delivery' && !zone ? 'pickup' : wish;
+    for (const i of items) { const dish = venue.items.find(x => x.id === i.itemId); i.unit = round2(i.unit + Sale.price(dish, type) - dish.price); } // some price cuts work only online or only at the table
+    subtotal = round2(items.reduce((s, i) => s + i.qty * i.unit, 0));
+    const least = zone ? zone.min : atLeast; while (subtotal < least) { items[0].qty++; subtotal = round2(subtotal + items[0].unit); }
+    const fee = zone && !(zone.free && subtotal >= zone.free) ? zone.fee : 0;
+    // Codes are three weeks old, and only some guests use them.
+    const deal = customer?.id !== 'c1' && past && at > now - 21 * DAY && rnd() < .16 ? venue.promos.find(p => p.kind !== 'delivery' && worksFor(p.where, type) && subtotal >= p.min) : null, promoCut = deal ? Promos.cut(deal, subtotal) : 0, total = round2(subtotal + fee - promoCut);
     const simple = venue.workflow === 'simple', out = type === 'delivery' ? ['delivering'] : [];
     const path = { new: ['new'], accepted: ['new', 'accepted'], preparing: simple ? ['new', 'preparing'] : ['new', 'accepted', 'preparing'], ready: ['new', 'accepted', 'preparing', 'ready'], delivering: ['new', 'accepted', 'preparing', 'ready', 'delivering'],
       completed: simple ? ['new', 'preparing', 'completed'] : ['new', 'accepted', 'preparing', 'ready', ...out, 'completed'], rejected: ['new', 'rejected'], cancelled: ['new', 'cancelled'], noshow: simple ? ['new', 'preparing', 'noshow'] : ['new', 'accepted', 'preparing', 'ready', 'noshow'] }[status];
     // Minutes after the order came in. The kitchen is slower at lunch and dinner, rides vary.
-    const hour = new Date(at).getHours(), rush = hour >= 12 && hour < 14 || hour >= 18 && hour < 21, past = ['completed', 'noshow'].includes(status);
-    const took = past ? Math.max(5, Math.round(venue.prep * (.72 + rnd() * .4) + (rush ? 4 : 0))) : venue.prep, accept = past ? 1 + Math.floor(rnd() * 4) : 2, ride = past ? Math.round(zone.mins * (.8 + rnd() * .45)) : zone.mins;
+    const hour = new Date(at).getHours(), rush = hour >= 12 && hour < 14 || hour >= 18 && hour < 21, ended = ['completed', 'noshow'].includes(status);
+    const took = ended ? Math.max(5, Math.round(venue.prep * (.72 + rnd() * .4) + (rush ? 4 : 0))) : venue.prep, accept = ended ? 1 + Math.floor(rnd() * 4) : 2, ride = !zone ? 0 : ended ? Math.round(zone.mins * (.8 + rnd() * .45)) : zone.mins;
     const ready = accept + took, end = ready + (type === 'delivery' ? 2 + ride : type === 'pickup' ? 4 : 2);
     const steps = { new: 0, accepted: accept, preparing: simple ? accept : accept + 1, ready, delivering: ready + 2, completed: end, rejected: 3, cancelled: 3, noshow: ready + 30 };
     const o = {
-      id: 'K-' + (++number), venueId: venue.id, customerId: customer?.id || null, name: customer?.name || '', phone: customer?.phone || '', type, tableId: table?.id || null, table: table?.name || null,
+      id: 'K-' + (++number), venueId: venue.id, customerId: phoned ? null : customer?.id || null, source: phoned ? 'staff' : customer ? 'app' : type === 'dinein' ? 'guest' : 'staff', name: customer?.name || '', phone: customer?.phone || '', type, tableId: table?.id || null, table: table?.name || null,
       paidAt: type === 'dinein' && status === 'completed' && !unpaid ? at + (end + 12 + Math.floor(rnd() * 35)) * MIN : null, discount: 0,
-      zone: type === 'delivery' ? zone.name : null, zoneMins: type === 'delivery' ? zone.mins : 0, address: type === 'delivery' ? customer.address : null, addressNote: '', note: rnd() < .14 ? pick(type === 'delivery' ? ['Bez luka, molim.', 'Pozovite kad stignete.', 'Zvono ne radi.', 'Dodajte više salveta, hvala.'] : ['Bez luka, molim.', 'Dodajte više salveta, hvala.', 'Sve zajedno, molim.']) : '',
-      items, subtotal, fee, total, changeFrom: rnd() < .45 && type !== 'dinein' ? [20, 50, 100, 200].find(n => n >= total) || null : null,
+      zone: zone ? zone.n : null, zoneMins: zone ? zone.mins : 0, pos: zone ? customer.pos : null, address: zone ? customer.address : null, addressNote: '', note: rnd() < .14 ? pick(type === 'delivery' ? ['Dobro zapečeno, molim.', 'Pozovite kad stignete.', 'Zvono ne radi.', 'Dodajte više salveta, hvala.'] : ['Dobro zapečeno, molim.', 'Dodajte više salveta, hvala.', 'Sve zajedno, molim.']) : '',
+      items, subtotal, fee, ...(deal ? { promo: deal.code, promoCut } : {}), total, changeFrom: rnd() < .45 && type !== 'dinein' ? [20, 50, 100, 200].find(n => n >= total) || null : null,
       scheduled: null, prep: venue.prep, createdAt: at, status, history: path.map(s => ({ s, at: at + steps[s] * MIN })),
-      reason: status === 'rejected' ? pick(reasons) : null, plan: type === 'dinein' && venue.plan.type === 'commission' ? { type: 'commission', value: 0 } : { ...venue.plan },
+      reason: status === 'rejected' ? pick(reasons) : null, plan: (type === 'dinein' || phoned) && venue.plan.type === 'commission' ? { type: 'commission', value: 0 } : { ...venue.plan },
     };
     orders.push(o); return o;
   };
@@ -109,14 +123,14 @@ function buildSeed() {
     const times = Array.from({ length: count }, () => { const r = rnd(); return span[0] + span[1] * (r < .4 ? .1 + rnd() * .25 : r < .85 ? .65 + rnd() * .3 : rnd()); }).sort((a, b) => a - b);
     for (const m of times) {
       const venue = pick(bag); if (!venue.hours[dow]) continue;
-      const r = rnd(); makeOrder(venue, customerIn(venue.city), day + m * MIN, r < .93 ? 'completed' : r < .96 ? 'rejected' : r < .985 ? 'cancelled' : 'noshow');
+      const r = rnd(); makeOrder(venue, customerIn(venue.city), day + m * MIN, r < .93 ? 'completed' : r < .96 ? 'rejected' : r < .985 ? 'cancelled' : 'noshow', { byPhone: rnd() < .11 });
     }
   }
   const roma = venues[0];
   // The main demo venue sells every day, so its dashboard and cash pages are never empty.
   for (let back = 60; back >= 1; back--) {
     const day = addDays(today, -back), n = 2 + Math.floor(rnd() * 2) + ([5, 6, 0].includes(new Date(day).getDay()) ? 2 : 0);
-    for (let i = 0; i < n; i++) makeOrder(roma, customerIn('tuzla'), day + (11 * 60 + rnd() * 640) * MIN, 'completed');
+    for (let i = 0; i < n; i++) makeOrder(roma, customerIn('tuzla'), day + (11 * 60 + rnd() * 640) * MIN, 'completed', { byPhone: rnd() < .15 });
   }
   // Guests at the tables: lunch and dinner peaks, weekends busier. About half have a Klopa profile.
   for (const venue of active.filter(v => v.dineIn)) for (let back = 60; back >= 1; back--) {
@@ -134,25 +148,39 @@ function buildSeed() {
   [['delivering', 41], ['ready', 29], ['preparing', 24], ['preparing', 14], ['accepted', 9], ['new', 6], ['new', 2]].forEach(([s, m], i) => makeOrder(roma, others[i % others.length], now - m * MIN, s, { type: i % 2 ? 'pickup' : 'delivery' }));
   // Guests sitting at Pizzeria Roma right now, one table for every state: [table, status, minutes ago, guest].
   [[4, 'new', 3, 4], [2, 'preparing', 16, 5], [7, 'preparing', 12, null], [9, 'completed', 52, 6], [11, 'completed', 44, null]].forEach(([n, s, m, who]) => makeOrder(roma, who === null ? null : others[who], now - m * MIN, s, { type: 'dinein', table: roma.tables[n - 1], unpaid: s === 'completed' }));
+  // Clear wishes on a few live orders: something to add, something to leave out, a note and an allergy.
+  const wish = (o, note, say = '') => {
+    if (!o) return; o.note = note; const line = o.items.find(i => roma.items.find(x => x.id === i.itemId).groups.includes('pizzaExtras')) || o.items[0], dish = roma.items.find(x => x.id === line.itemId), group = dish.groups.map(id => roma.optionGroups.find(g => g.id === id)).find(g => g.type !== 'single');
+    if (dish.parts.length) line.without = [{ name: dish.parts[0].name, nameEn: dish.parts[0].nameEn }]; if (dish.groups.includes('pizzaExtras')) line.note = say;
+    if (group && !line.options.some(x => x.extra)) { const c = group.choices[0]; line.options.push({ name: c.name, nameEn: c.nameEn, price: c.price, extra: true }); line.unit = round2(line.unit + c.price); o.subtotal = round2(o.subtotal + line.qty * c.price); o.total = round2(o.total + line.qty * c.price); if (o.changeFrom && o.changeFrom < o.total) o.changeFrom = null; }
+  };
+  const liveNow = (type, status) => orders.filter(o => o.venueId === roma.id && o.type === type && o.status === status).at(-1);
+  wish(liveNow('dinein', 'new'), 'ALERGIJA na orašaste plodove!', 'Narezati na 8 komada'); wish(liveNow('delivery', 'new'), 'Interfon ne radi, pozovite.'); wish(liveNow('pickup', 'new'), '', 'Dobro zapečeno');
   for (const id of ['soni-han', 'burgeraj', 'kod-nane', 'wok-kutija']) { const v = venues.find(x => x.id === id); makeOrder(v, customerIn(v.city), now - 4 * MIN, 'new'); makeOrder(v, customerIn(v.city), now - 17 * MIN, 'preparing'); }
   // Demo customer's own history, so "My orders" is never empty.
   // Seven earlier dinners at Pizzeria Roma: the next visit fills the loyalty card.
   [2, 9, 15, 23, 30, 38, 47].forEach((d, i) => makeOrder(roma, customers[0], addDays(today, -d) + (19 * 60 + i * 7) * MIN, 'completed', { type: 'dinein', table: roma.tables[i], atLeast: roma.loyalty.minSpend }));
+  // Seven pickups at Kafe Panonika, where online orders earn stamps too: this card is full and can be used online.
+  [4, 10, 17, 25, 33, 41, 50].forEach((d, i) => makeOrder(venues.find(v => v.id === 'kafe-panonika'), customers[0], addDays(today, -d) + (10 * 60 + i * 9) * MIN, 'completed', { type: 'pickup', atLeast: 8 }));
   [['pizzeria-roma', 3], ['soni-han', 8], ['brzi-griz', 15]].forEach(([id, d]) => makeOrder(venues.find(v => v.id === id), customers[0], addDays(today, -d) + 18 * 60 * MIN, 'completed'));
   orders.sort((a, b) => a.createdAt - b.createdAt);
+  // Two internal notes, so the order history shows what they are for.
+  const recent = orders.filter(o => o.venueId === roma.id && o.status === 'completed' && o.type === 'delivery').slice(-9);
+  [[2, 'Kupac zvao: zadovoljan, pohvalio dostavu.'], [5, 'Zaboravljen sos. Sljedeći put dodati gratis.']].forEach(([i, text]) => { const o = recent[i]; if (o) o.notes = [{ text, at: o.history.at(-1).at + 20 * MIN }]; });
 
   // Loyalty cards follow from the visits above; a full card is used on the next visit.
   const cards = [];
   for (const v of active.filter(x => x.loyalty.active)) for (const o of orders) {
-    if (o.venueId !== v.id || o.type !== 'dinein' || !o.paidAt || !o.customerId) continue;
+    const inside = o.type === 'dinein', done = inside ? o.paidAt : o.status === 'completed' && o.history.at(-1).at, food = round2(o.subtotal - (o.promoCut || 0));
+    if (o.venueId !== v.id || !done || !o.customerId) continue;
     const r = v.loyalty; let c = cards.find(x => x.venueId === v.id && x.customerId === o.customerId);
-    if (c && c.stamps >= r.goal) {
-      const dish = o.items.find(i => i.itemId === r.dishId), value = r.kind === 'percent' ? round2(o.total * r.value / 100) : r.kind === 'amount' ? Math.min(r.value, o.total) : dish ? dish.unit : 0;
+    if (c && c.stamps >= r.goal && o.customerId !== 'c1' && worksFor(r.useIn, o.type)) { // the demo customer keeps a full card
+      const dish = o.items.find(i => i.itemId === r.dishId), value = r.kind === 'percent' ? round2(food * r.value / 100) : r.kind === 'amount' ? Math.min(r.value, food) : dish ? dish.unit : 0;
       if (value) { o.discount = value; o.total = round2(o.total - value); c.stamps -= r.goal; c.redeemed++; c.saved = round2(c.saved + value); }
     }
-    if (o.total + o.discount < r.minSpend || c && startOfDay(c.lastAt) === startOfDay(o.paidAt)) continue;
-    if (!c) cards.push(c = { venueId: v.id, customerId: o.customerId, stamps: 0, visits: 0, redeemed: 0, saved: 0, lastAt: null, joined: o.paidAt });
-    c.stamps++; c.visits++; c.lastAt = o.paidAt;
+    if (!worksFor(r.earnIn, o.type) || food < r.minSpend || c && startOfDay(c.lastAt) === startOfDay(done)) continue;
+    if (!c) cards.push(c = { venueId: v.id, customerId: o.customerId, stamps: 0, visits: 0, redeemed: 0, saved: 0, lastAt: null, joined: done });
+    c.stamps++; c.visits++; c.lastAt = done;
   }
 
   const reviews = [];
@@ -161,14 +189,14 @@ function buildSeed() {
     reviews.push({ id: 'r' + (reviews.length + 1), venueId: v.id, orderId: null, customerId: c.id, name: c.name, stars, text, at: now - (1 + i * 4 + rnd() * 3) * DAY, reply: i ? reply : null, seeded: true });
   }
 
-  const complain = (i, subject, text, status, days) => { const list = orders.filter(o => o.status === 'completed' && o.type === 'delivery'); const o = list[list.length - 12 - i * 9]; return { id: 'p' + (i + 1), orderId: o.id, venueId: o.venueId, customerId: o.customerId, subject, text, status, at: now - days * DAY, resolution: status === 'resolved' ? 'Objekat je poklonio dostavu pri sljedećoj narudžbi.' : '' }; };
+  const complain = (i, subject, text, status, days) => { const list = orders.filter(o => o.status === 'completed' && o.type === 'delivery' && o.customerId); const o = list[list.length - 12 - i * 9]; return { id: 'p' + (i + 1), orderId: o.id, venueId: o.venueId, customerId: o.customerId, subject, text, status, at: now - days * DAY, resolution: status === 'resolved' ? 'Objekat je poklonio dostavu pri sljedećoj narudžbi.' : '' }; };
   const complaints = [
     complain(0, 'missing', 'Nedostajala je limunada, a naplaćena je.', 'open', .2), complain(1, 'late', 'Dostava je kasnila 50 minuta i hrana je bila hladna.', 'open', .8),
     complain(2, 'cash', 'Dostavljač nije imao kusur iako sam to naveo.', 'progress', 2), complain(3, 'wrong', 'Dobio sam pogrešnu pizzu.', 'resolved', 6),
   ];
 
   return {
-    version: 2, lang: 'bs', seededOn: today, nextNumber: number + 1, customerId: 'c1', businessVenueId: 'pizzeria-roma', sound: true,
+    version: 5, lang: 'bs', seededOn: today, nextNumber: number + 1, customerId: 'c1', guest: newGuest(), businessVenueId: 'pizzeria-roma', sound: true,
     cities: CITY_SEED.map(([id, name]) => ({ id, name, active: true })),
     types: TYPE_SEED.map(([id, name, nameEn, art]) => ({ id, name, nameEn, art, one: TYPE_ONE[id][0], oneEn: TYPE_ONE[id][1] })),
     cuisines: CUISINE_SEED.map(([id, name, nameEn]) => ({ id, name, nameEn })),
@@ -184,7 +212,7 @@ function buildSeed() {
     ],
     closings: {}, cards, table: null,
     calls: [{ id: 'w1', venueId: 'pizzeria-roma', tableId: 't9', kind: 'bill', at: now - 2 * MIN }], // guests asking for a waiter or the bill
-    cart: { venueId: null, type: 'delivery', zoneId: null, lines: [] },
-    settings: { commission: 12, subscription: 59, dineCommission: 0, radius: 5, lateMinutes: 20, noShowLimit: 3, reviewVenues: true, english: true, demoClock: true, promo: [[7, 29], [14, 49], [30, 89]] },
+    cart: { venueId: null, type: 'delivery', pos: null, code: '', lines: [] },
+    settings: { commission: 12, subscription: 59, dineCommission: 0, radius: 8, lateMinutes: 20, noShowLimit: 3, reviewVenues: true, english: true, demoClock: true, promo: [[7, 29], [14, 49], [30, 89]] },
   };
 }

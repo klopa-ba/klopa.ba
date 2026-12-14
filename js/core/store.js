@@ -3,11 +3,11 @@
    To move to a real backend, replace load/save/pull with API calls. */
 
 const Store = {
-  key: 'klopa-demo-v1', revKey: 'klopa-demo-rev', rev: null,
+  key: 'klopa-demo-v1', revKey: 'klopa-demo-rev', rev: null, first: false, // first = this browser has never opened the demo
 
   load() {
     try { state = JSON.parse(localStorage.getItem(this.key)); this.rev = localStorage.getItem(this.revKey); } catch { state = null; }
-    if (!state || state.version !== 2) { this.reset(); return; }
+    if (!state || state.version !== 5) { this.first = !state; this.reset(); return; }
     if (this.freshen()) this.save();
   },
   save() {
@@ -32,10 +32,10 @@ const Store = {
     const today = startOfDay(), days = Math.round((today - state.seededOn) / DAY);
     if (days > 0) {
       const shift = ts => ts ? addDays(ts, days) : ts;
-      for (const o of state.orders) { o.createdAt = shift(o.createdAt); o.scheduled = shift(o.scheduled); o.paidAt = shift(o.paidAt); o.history.forEach(h => { h.at = shift(h.at); }); }
+      for (const o of state.orders) { o.createdAt = shift(o.createdAt); o.scheduled = shift(o.scheduled); o.paidAt = shift(o.paidAt); o.history.forEach(h => { h.at = shift(h.at); }); o.notes?.forEach(n => { n.at = shift(n.at); }); }
       for (const list of [state.reviews, state.complaints, state.promoRequests, state.calls]) list.forEach(x => { x.at = shift(x.at); });
       state.cards.forEach(c => { c.lastAt = shift(c.lastAt); c.joined = shift(c.joined); });
-      state.venues.forEach(v => { v.featuredUntil = shift(v.featuredUntil); });
+      state.venues.forEach(v => { v.featuredUntil = shift(v.featuredUntil); v.promos.forEach(p => { p.until = shift(p.until); }); });
       state.closings = Object.fromEntries(Object.entries(state.closings).map(([k, c]) => { const [venueId, day] = k.split('|'); return [venueId + '|' + isoDay(shift(new Date(day + 'T12:00').getTime())), c]; }));
       state.seededOn = today; changed = true;
     }

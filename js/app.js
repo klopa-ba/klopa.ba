@@ -12,7 +12,7 @@ const lastPage = {}; // where each role was left, so switching roles returns to 
 Actions.role = d => { const [page, param] = lastPage[d.to] || ['home']; go(d.to, page, param); };
 Actions.lang = d => { state.lang = d.to; Store.save(); render(); };
 Actions.resetAsk = () => UI.confirm(t('demo.resetTitle'), t('demo.resetText'), t('demo.reset'), 'resetYes', {}, 'danger');
-Actions.resetYes = () => { Store.reset(); checkout = null; cashDay = null; Board.filter = ''; Board.reset(); Object.keys(lastPage).forEach(k => delete lastPage[k]); UI.closeModal(); go('customer', 'home'); UI.toast(t('demo.resetDone')); };
+Actions.resetYes = () => { Store.reset(); checkout = null; cashDay = null; Object.assign(Browse, { q: '', city: '', type: '', cuisine: '', open: false, service: '', rating: '', sort: 'top' }); venueQuery = ''; Entry.clear(); OrderHistory.clear(); Board.filter = ''; Board.reset(); Object.keys(lastPage).forEach(k => delete lastPage[k]); UI.closeModal(); go('customer', 'home'); UI.toast(t('demo.resetDone')); };
 
 /* ---------------- Router: #role/page/param ---------------- */
 function go(role, page = 'home', param = '') {
@@ -31,7 +31,7 @@ function route() {
     [role, page, param] = ['customer', 'venue', direct];
     // QR code on a table: index.html?venue=pizzeria-roma&t=CODE
     const code = new URLSearchParams(location.search).get('t'), v = Venues.get(direct);
-    if (code) { const ok = Tables.enter(v, code); if (ok) Store.save(); setTimeout(() => UI.toast(ok ? t('table.welcome', { n: Tables.session(v.id).name }) : t('table.badCode')), 50); }
+    if (code) { if (Store.first) Customers.signOut(); /* someone who just scanned the code on their own phone has no profile yet */ const ok = Tables.enter(v, code); Store.save(); setTimeout(() => UI.toast(ok ? t('table.welcome', { n: Tables.session(v.id).name }) : t('table.badCode')), 50); }
   }
   if (!Pages[role]) role = 'customer'; if (!Pages[role][page]) page = 'home';
   if (role !== Route.role) Board.reset();
@@ -59,7 +59,7 @@ function render() {
 const fresh = run => { Store.pull(); run(); };
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
-  if (el && !el.disabled) { if (el.tagName !== 'INPUT') e.preventDefault(); fresh(() => Actions[el.dataset.act]?.(el.dataset, el)); return; }
+  if (el && !el.disabled) { if (el.tagName !== 'INPUT') e.preventDefault(); fresh(() => Actions[el.dataset.act]?.(el.dataset, el, e)); return; }
   if (e.target.closest('.side-nav a')) $('#workspace')?.classList.remove('nav-open');
 });
 document.addEventListener('change', e => { const n = e.target.dataset?.change; if (n) fresh(() => Changes[n]?.(e.target)); });
@@ -85,8 +85,8 @@ setInterval(() => {
   // Waiting-time counters tick without redrawing the page.
   $$('[data-wait]').forEach(el => {
     const o = Orders.get(el.dataset.wait); if (!o) return;
-    const m = Orders.waitMins(o), limit = state.settings.lateMinutes;
-    el.textContent = `${m} min`; el.className = `timer ${m >= limit ? 'late' : m >= limit * .6 ? 'warn' : ''}`; el.closest('.ticket')?.classList.toggle('late', m >= limit);
+    const wait = Orders.wait(o); el.textContent = `${Orders.waitMins(o)} min`; el.className = `timer ${wait}`;
+    const box = el.closest('.ticket, .table-card'); box?.classList.toggle('late', wait === 'late'); box?.classList.toggle('warn', wait === 'warn');
   });
 }, 1500);
 

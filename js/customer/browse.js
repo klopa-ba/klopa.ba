@@ -5,8 +5,8 @@ const Browse = { q: '', city: '', type: '', cuisine: '', open: false, service: '
 
 /* ---------------- Page frame ---------------- */
 function customerLayout(body) {
-  const me = Customers.me(), count = Cart.count(), live = Customers.orders(me.id).filter(Orders.isLive).length;
-  const tabs = [['home', 'home', 'nav.home'], ['orders', 'receipt', 'nav.orders', live], ['cart', 'cart', 'nav.cart', count], ['favorites', 'heart', 'nav.favorites'], ['profile', 'user', 'nav.profile']];
+  const me = Customers.me(), count = Cart.count(), live = Customers.mine().filter(Orders.isLive).length, guest = Customers.isGuest();
+  const tabs = [['home', 'home', 'nav.home'], ['orders', 'receipt', 'nav.orders', live], ['cart', 'cart', 'nav.cart', count], ['favorites', 'heart', 'nav.favorites'], ['profile', 'user', guest ? 'guest.signIn' : 'nav.profile']];
   const is = p => Route.page === p || (p === 'home' && Route.page === 'venue') || (p === 'orders' && Route.page === 'order') || (p === 'cart' && Route.page === 'checkout');
   const link = ([p, ic, label, n], withIcon) => `<a href="#customer/${p}" class="${is(p) ? 'active' : ''}" ${is(p) ? 'aria-current="page"' : ''}>${withIcon ? icon(ic) : ''}<span>${t(withIcon && p === 'orders' ? 'nav.ordersShort' : label)}</span>${withIcon ? UI.count(n) : ''}</a>`;
   return `<header class="site-head"><div class="inner"><a href="#customer/home">${UI.logo()}</a><nav class="site-nav" aria-label="${t('nav.main')}">${tabs.filter(x => x[0] !== 'cart').map(x => link(x, false)).join('')}</nav>
@@ -30,19 +30,22 @@ function findVenues() {
   return found.sort((x, y) => Number(Venues.isOpen(y.v)) - Number(Venues.isOpen(x.v)) || by(y) - by(x));
 }
 
+/** Delivery as this customer sees it: their own zone when the home address is known, otherwise unknown. */
+function deliveryFor(v) { const me = Customers.me(), known = me.pos && me.city === v.city, zone = known && Venues.delivers(v) ? Venues.zoneAt(v, me.pos) : null; return { zone, out: Boolean(known && !zone && Venues.delivers(v)) }; }
+
 function venueCard(v, dishes = []) {
-  const fav = Customers.me().favorites.includes(v.id), open = Venues.isOpen(v), fee = Venues.lowestFee(v);
+  const fav = Customers.me().favorites.includes(v.id), open = Venues.isOpen(v), fee = Venues.lowestFee(v), ride = deliveryFor(v), free = Venues.freeFrom(v), deal = Promos.shown(v, 'delivery')[0], inside = Promos.shown(v).find(p => p.where === 'venue');
   return `<article class="venue-card ${open ? '' : 'closed'}">${UI.cover(v)}<div class="badges">${Venues.isFeatured(v) ? UI.pill('★ ' + t('venue.featured'), 'amber') : ''}${open ? '' : UI.pill(t('venue.closed'), 'red')}</div>
     ${UI.iconBtn('heart', t(fav ? 'fav.remove' : 'fav.add', { n: v.name }), 'favorite', { id: v.id, cls: fav ? 'on' : '', fill: fav })}
     <div class="body"><div class="row">${UI.venueLogo(v, 'sm')}<div class="grow"><h3><a href="#customer/venue/${v.id}">${esc(v.name)}</a></h3><small>${esc(Venues.typeName(v))}, ${esc(Venues.cityName(v))}</small></div><span class="sm">${UI.stars(Venues.rating(v))}</span></div>
-    <div class="meta"><span>${icon('clock')}${v.prep}–${v.prep + 15} min</span>${fee != null ? `<span>${icon('bike')}${t('venue.from', { n: km(fee) })}</span><span>${t('venue.min', { n: km(v.minOrder) })}</span>` : `<span>${icon(v.pickup ? 'bag' : 'table')}${t(v.pickup ? 'venue.pickupOnly' : 'venue.tableOnly')}</span>`}${v.dineIn ? `<span>${icon('table')}${t('venue.tableOrder')}</span>` : ''}${Loyalty.isOn(v) ? `<span class="gift">${icon('gift')}${t('venue.loyalty')}</span>` : ''}</div>
+    <div class="meta"><span>${icon('clock')}${v.prep}–${v.prep + 15} min</span>${fee != null ? ride.out ? `<span>${icon('bike')}${t('zone.notHere')}</span>` : `<span>${icon('bike')}${ride.zone ? km(ride.zone.fee) : t('venue.from', { n: km(fee) })}</span><span>${t('venue.min', { n: km(ride.zone?.min ?? Venues.lowestMin(v)) })}</span>` : `<span>${icon(v.pickup ? 'bag' : 'table')}${t(v.pickup ? 'venue.pickupOnly' : 'venue.tableOnly')}</span>`}${v.dineIn ? `<span>${icon('table')}${t('venue.tableOrder')}</span>` : ''}${Loyalty.isOn(v) ? `<span class="gift">${icon('gift')}${t('venue.loyalty')}</span>` : ''}</div>${free || deal || inside ? `<div class="offers">${free ? `<span>${icon('bike')}${t('free.from', { n: km(free) })}</span>` : ''}${deal ? `<span>${icon('percent')}${Promos.text(deal)}</span>` : ''}${inside ? `<span class="in-venue">${icon('table')}${t('place.venue')}: ${Promos.text(inside)}</span>` : ''}</div>` : ''}
     ${dishes.length ? `<p class="hit">${dishes.slice(0, 3).map(d => esc(L(d))).join(', ')}${dishes.length > 3 ? ` +${dishes.length - 3}` : ''}</p>` : ''}</div></article>`;
 }
 
 Pages.customer.home = () => {
   const b = Browse, filtering = b.q || b.city || b.type || b.cuisine || b.open || b.service || b.rating, found = findVenues(), featured = found.filter(x => Venues.isFeatured(x.v));
   const banners = state.banners.filter(x => x.active && (!x.venueId || Venues.active().some(v => v.id === x.venueId)));
-  const live = Customers.orders(state.customerId).filter(Orders.isLive).at(-1);
+  const live = Customers.mine().filter(Orders.isLive).at(-1);
   return `<div class="page">
     ${live ? `<a class="notice green row between" style="margin-bottom:16px" href="#customer/order/${live.id}"><span><strong>${t('home.live', { n: Venues.get(live.venueId).name })}</strong> ${t('track.now.' + trackKey(live))}</span><span class="link">${t('home.track')}</span></a>` : ''}
     <section class="hero"><h1>${t('home.title')}</h1><p>${t('home.sub')}</p>
@@ -77,25 +80,46 @@ Actions.favorite = d => {
 };
 
 /* ---------------- Venue page ---------------- */
+/** How this guest orders from a venue right now: at a table after scanning the code, otherwise online. */
+const orderingAs = v => Tables.session(v.id) ? 'dinein' : 'delivery';
+let venueQuery = '', venueSeen = ''; // dish search, cleared when another venue opens
+const dishCard = (v, i) => `<button class="menu-item" data-act="openDish" data-venue="${v.id}" data-id="${i.id}" ${i.available ? '' : 'disabled'}>${UI.thumb(i)}<span class="grow"><h3>${esc(L(i))}</h3>${i.labels.length || i.highlight ? `<span class="labels">${labelPills(i)}</span>` : ''}<p>${esc(L(i, 'desc'))}</p><span class="price num">${hasPriceOptions(v, i) ? t('common.from') + ' ' : ''}${priceTag(i, orderingAs(v))}</span>${i.available ? '' : ' ' + UI.pill(t('venue.soldOut'), 'red')}</span>${i.available ? '<span class="plus" aria-hidden="true">+</span>' : ''}</button>`;
+const pickCard = (v, i) => `<button class="pick" data-act="openDish" data-venue="${v.id}" data-id="${i.id}"><span class="pick-art" style="background:${esc(v.cover)}">${i.photo ? `<img src="${esc(i.photo)}" alt="">` : art(i.art)}</span><strong>${esc(L(i))}</strong><span class="labels">${labelPills(i)}</span><span class="price num">${priceTag(i, orderingAs(v))}</span></button>`;
+
+/** Free delivery, public codes and the venue's own message. Offers that work only in the venue are shown online too, to bring people in. */
+function offerStrip(v, table) {
+  const ride = deliveryFor(v).zone, free = table ? null : ride ? ride.free : Venues.freeFrom(v), codes = Promos.shown(v, table ? 'dinein' : ''), notice = worksFor(v.noticeIn, orderingAs(v)) ? L(v, 'notice') : '';
+  if (!free && !codes.length && !notice) return '';
+  return `<section class="offer-strip" aria-label="${t('offer.title')}">${notice ? `<div class="offer note">${icon('megaphone')}<span>${esc(notice)}</span></div>` : ''}${free ? `<div class="offer ride">${icon('bike')}<span><strong>${t('free.title')}</strong><small>${t('free.over', { n: km(free) })}</small></span></div>` : ''}${codes.map(p => !table && p.where === 'venue' ? `<div class="offer inside">${icon('table')}<span><strong>${t('place.only')}: ${Promos.text(p)}, <code>${esc(p.code)}</code></strong><small>${[Promos.rules(p), t('place.come')].filter(Boolean).join('. ')}</small></span></div>` : `<button class="offer code" data-act="useCode" data-venue="${v.id}" data-code="${esc(p.code)}">${icon('percent')}<span><strong>${Promos.text(p)}: <code>${esc(p.code)}</code></strong><small>${Promos.rules(p)}</small></span></button>`).join('')}</section>`;
+}
+Actions.useCode = d => {
+  const v = Venues.get(d.venue); if (!Cart.count()) { Cart.start(v); } else if (state.cart.venueId !== v.id) { UI.toast(t('code.otherCart', { n: Cart.venue.name })); return; }
+  state.cart.code = d.code; Store.save(); render(); UI.toast(t('code.saved', { n: d.code }));
+};
+
 Pages.customer.venue = id => {
   const v = Venues.get(id);
   if (!v || v.status !== 'active') return `<div class="page narrow">${UI.empty(t('venue.goneTitle'), t('venue.goneText'), `<a class="btn" href="#customer/home">${t('venue.backHome')}</a>`)}</div>`;
+  if (venueSeen !== id) { venueSeen = id; venueQuery = ''; }
+  const q = fold(venueQuery.trim()), hit = i => !q || fold([i.name, i.nameEn, i.desc, i.descEn].join(' ')).includes(q), picks = q ? [] : v.items.filter(i => i.recommended && i.available), ride = deliveryFor(v), zones = Venues.zones(v);
   const fav = Customers.me().favorites.includes(v.id), open = Venues.isOpen(v), today = new Date().getDay(), reviews = state.reviews.filter(r => r.venueId === v.id).sort((a, b) => b.at - a.at);
-  const sections = v.categories.map(c => ({ c, items: v.items.filter(i => i.cat === c.id) })).filter(s => s.items.length), h = Venues.hoursOn(v, Date.now());
+  const sections = v.categories.map(c => ({ c, items: v.items.filter(i => i.cat === c.id && hit(i)) })).filter(s => s.items.length), h = Venues.hoursOn(v, Date.now());
   const inCart = state.cart.venueId === v.id && Cart.count(), table = Tables.session(v.id);
   return `<div class="page ${table ? 'at-table' : ''}"><a class="back" href="#customer/home">${icon('back')}${t('venue.backHome')}</a>${table ? tableBar(v, table) : ''}
     <div class="venue-hero">${UI.cover(v)}</div>
     <div class="venue-top"><div class="row between"><span>${UI.venueLogo(v)}</span><div class="row" style="align-self:end">${UI.iconBtn('link', t('venue.share'), 'shareVenue', { id: v.id })}${UI.iconBtn('heart', t(fav ? 'fav.remove' : 'fav.add', { n: v.name }), 'favorite', { id: v.id, cls: fav ? 'on' : '', fill: fav })}</div></div>
       <div class="stack tight"><div class="row wrap"><h1>${esc(v.name)}</h1>${UI.openPill(v)}${Venues.isFeatured(v) ? UI.pill('★ ' + t('venue.featured'), 'amber') : ''}</div><p>${esc(L(v, 'desc'))}</p>
         <div class="meta"><span>${UI.stars(Venues.rating(v))}</span><span>${icon('pin')}${esc(v.address)}, ${esc(Venues.cityName(v))}</span><span>${icon('phone')}${esc(v.phone)}</span><span>${icon('clock')}${h ? `${t('day.today')} ${h.open}–${h.close}` : t('venue.closedToday')}</span></div>
-        ${table ? '' : `<div class="meta">${v.delivery ? `<span>${icon('bike')}${t('venue.from', { n: km(Venues.lowestFee(v) || 0) })}, ${t('venue.min', { n: km(v.minOrder) })}</span>` : ''}${v.pickup ? `<span>${icon('bag')}${t('venue.pickupYes')}</span>` : ''}${v.dineIn ? `<span>${icon('table')}${t('venue.tableOrder')}</span>` : ''}<span>${icon('cash')}${t('venue.cashOnly')}</span></div>`}</div>
+        ${table ? '' : `<div class="meta">${!Venues.delivers(v) ? '' : ride.zone ? `<span>${icon('bike')}${t('zone.yours', { n: ride.zone.n })}: ${km(ride.zone.fee)}, ${t('venue.min', { n: km(ride.zone.min) })}</span>` : ride.out ? `<span>${icon('bike')}${t('zone.notHere')}</span>` : `<span>${icon('bike')}${t('venue.from', { n: km(Venues.lowestFee(v)) })}, ${t('venue.min', { n: km(Venues.lowestMin(v)) })}</span>`}${v.pickup ? `<span>${icon('bag')}${t('venue.pickupYes')}</span>` : ''}${v.dineIn ? `<span>${icon('table')}${t('venue.tableOrder')}</span>` : ''}<span>${icon('cash')}${t('venue.cashOnly')}</span></div>`}</div>
       ${open ? '' : `<p class="notice amber">${t(v.accepting ? 'venue.closedNotice' : 'venue.pausedNotice')}</p>`}</div>
-    ${!table && Loyalty.isOn(v) ? stampCard(v) : ''}
+    ${offerStrip(v, table)}${!table && Loyalty.isOn(v) ? stampCard(v) : ''}
     <div class="venue-layout"><div>
-      ${sections.length ? `<nav class="cat-nav" data-keep-scroll="cats" aria-label="${t('venue.menu')}">${sections.map((s, i) => `<button class="chip ${i ? '' : 'active'}" data-act="toCategory" data-id="${s.c.id}">${esc(L(s.c))}</button>`).join('')}</nav>` : UI.empty(t('venue.noMenuTitle'), t('venue.noMenuText'))}
-      ${sections.map(s => `<section class="menu-section" id="cat-${s.c.id}" data-cat="${s.c.id}"><h2>${esc(L(s.c))}</h2><div class="menu-list">${s.items.map(i => `<button class="menu-item" data-act="openDish" data-venue="${v.id}" data-id="${i.id}" ${i.available ? '' : 'disabled'}>${UI.thumb(i)}<span class="grow"><h3>${esc(L(i))}</h3><p>${esc(L(i, 'desc'))}</p><span class="price num">${hasPriceOptions(v, i) ? t('common.from') + ' ' : ''}${km(i.price)}</span>${i.available ? '' : ' ' + UI.pill(t('venue.soldOut'), 'red')}</span>${i.available ? '<span class="plus" aria-hidden="true">+</span>' : ''}</button>`).join('')}</div></section>`).join('')}${table && Loyalty.isOn(v) ? stampCard(v) : ''}
+      ${v.items.length ? `<label class="dish-search">${icon('search')}<span class="sr-only">${t('dish.search')}</span><input id="venue-q" type="search" data-input="venueSearch" value="${esc(venueQuery)}" placeholder="${t('dish.search')}" autocomplete="off"></label>` : ''}
+      ${picks.length ? `<section class="picks-box"><h2>${t('dish.picks')}</h2><div class="picks" data-keep-scroll="picks">${picks.map(i => pickCard(v, i)).join('')}</div></section>` : ''}
+      ${!sections.length && q ? UI.empty(t('dish.noneTitle'), t('dish.noneText', { n: esc(venueQuery) }), UI.btn(t('home.clear'), 'venueSearchClear', { cls: 'light' })) : sections.length ? `<nav class="cat-nav" data-keep-scroll="cats" aria-label="${t('venue.menu')}">${sections.map((s, i) => `<button class="chip ${i ? '' : 'active'}" data-act="toCategory" data-id="${s.c.id}">${esc(L(s.c))}</button>`).join('')}</nav>` : UI.empty(t('venue.noMenuTitle'), t('venue.noMenuText'))}
+      ${sections.map(s => `<section class="menu-section" id="cat-${s.c.id}" data-cat="${s.c.id}"><h2>${esc(L(s.c))}</h2><div class="menu-list">${s.items.map(i => dishCard(v, i)).join('')}</div></section>`).join('')}${table && Loyalty.shows(v, 'dinein') ? stampCard(v) : ''}
       <div class="grid-2"><section class="panel"><h2 style="margin-bottom:12px">${t('venue.hours')}</h2><ul class="hours-list">${[1, 2, 3, 4, 5, 6, 0].map(d => `<li class="${d === today ? 'today' : ''}"><span>${dayName(d)}</span><span class="num">${v.hours[d] ? `${v.hours[d].open}–${v.hours[d].close}` : t('venue.closed')}</span></li>`).join('')}</ul></section>
-        <section class="panel"><h2 style="margin-bottom:12px">${t('venue.zones')}</h2>${v.delivery ? `<ul class="hours-list">${v.zones.map(z => `<li><span>${esc(z.name)}</span><span class="num">${km(z.fee)}</span></li>`).join('')}</ul>` : `<p class="muted sm">${t('venue.pickupOnly')}</p>`}</section></div>
+        <section class="panel"><h2 style="margin-bottom:12px">${t('venue.zones')}</h2>${Venues.delivers(v) ? `<div class="map-box">${CityMap.svg(v.city, { venue: v, pin: Customers.me().city === v.city ? Customers.me().pos : null, bad: ride.out, label: t('map.zonesOf', { n: v.name }) })}</div>${zoneTable(v, zones, ride.zone)}` : `<p class="muted sm">${t('venue.pickupOnly')}</p>`}</section></div>
       <section class="panel"><div class="panel-head"><h2>${t('venue.reviews')}</h2><span>${UI.stars(Venues.rating(v))}</span></div>${reviews.slice(0, 6).map(r => `<div class="review"><div class="row between"><strong>${esc(shortName(r.name))}</strong><small>${fmtDay(r.at)}</small></div>${UI.starRow(r.stars)}<p>${esc(r.text)}</p>${r.reply ? `<p class="reply"><strong>${esc(v.name)}:</strong> ${esc(r.reply)}</p>` : ''}</div>`).join('') || `<p class="muted sm">${t('venue.noReviews')}</p>`}</section>
     </div><aside class="venue-side"><div>${inCart ? cartReceipt() + `<a class="btn block" style="margin-top:14px" href="#customer/cart">${t('cart.open')}</a>` : `<div class="empty">${art('wrap')}<h3>${t('cart.emptyTitle')}</h3><p class="sm">${t('cart.emptyHere')}</p></div>`}</div></aside></div></div>
     ${inCart ? `<a class="btn cart-bar" href="#customer/cart"><span>${t('nav.cart')} (${Cart.count()})</span><span class="num">${km(Cart.totals().subtotal)}</span></a>` : ''}`;
@@ -113,6 +137,10 @@ Mounted['customer/venue'] = () => {
   }, { rootMargin: '-90px 0px -70% 0px' });
   $$('.menu-section').forEach(s => Mounted.spy.observe(s));
 };
+/** Price, minimum and time of each zone; the customer's own zone is marked. */
+const zoneTable = (v, zones, mine) => `<table class="zone-table"><thead><tr><th>${t('zone.one')}</th><th class="right">${t('zone.fee')}</th><th class="right">${t('zone.min')}</th><th class="right">${t('zone.time')}</th></tr></thead><tbody>${zones.map(z => `<tr class="${mine?.n === z.n ? 'mine' : ''}"><td><i class="zone-key z${z.n}">${z.n}</i>${mine?.n === z.n ? t('zone.you') : ''}</td><td class="right num">${km(z.fee)}${z.free ? `<small>${t('free.short', { n: km(z.free) })}</small>` : ''}</td><td class="right num">${km(z.min)}</td><td class="right num">~${v.prep + z.mins} min</td></tr>`).join('')}</tbody></table>`;
+Inputs.venueSearch = el => { venueQuery = el.value; render(); };
+Actions.venueSearchClear = () => { venueQuery = ''; render(); };
 Actions.toCategory = d => $('#cat-' + CSS.escape(d.id))?.scrollIntoView({ behavior: 'smooth' });
 Actions.shareVenue = async d => {
   const url = location.href.split(/[?#]/)[0] + '?venue=' + d.id;
@@ -120,20 +148,23 @@ Actions.shareVenue = async d => {
 };
 
 /* ---------------- Dish modal ---------------- */
+/** `data-line` opens a dish that is already in the cart, `data-for="entry"` adds to an order that staff enter. */
 Actions.openDish = d => {
-  const v = Venues.get(d.venue), i = byId(v?.items || [], d.id); if (!i?.available) return;
-  const groups = i.groups.map(g => byId(v.optionGroups, g)).filter(Boolean);
-  UI.modal(esc(L(i)), `<form data-form="addToCart" data-venue="${v.id}" data-id="${i.id}"><div class="item-art" style="background:${esc(v.cover)}">${i.photo ? `<img src="${esc(i.photo)}" alt="">` : art(i.art)}</div><p>${esc(L(i, 'desc'))}</p>
+  const staff = d.for === 'entry', v = Venues.get(d.venue), line = d.line != null ? (staff ? Entry : state.cart).lines[d.line] : null, i = byId(v?.items || [], line?.itemId || d.id); if (!i?.available) return;
+  const base = Sale.price(i, staff ? Entry.type : orderingAs(v));
+  const groups = i.groups.map(g => byId(v.optionGroups, g)).filter(Boolean), qty = line?.qty || 1, chosen = (g, c, n) => line ? line.choices[g.id]?.includes(c.id) : g.type === 'single' && !n;
+  UI.modal(esc(L(i)), `<form data-form="addToCart" data-venue="${v.id}" data-id="${i.id}" data-for="${staff ? 'entry' : ''}" data-base="${base}" data-line="${line ? d.line : ''}">${staff ? '' : `<div class="item-art" style="background:${esc(v.cover)}">${i.photo ? `<img src="${esc(i.photo)}" alt="">` : art(i.art)}</div>`}${i.labels.length || i.highlight ? `<div class="labels">${labelPills(i)}</div>` : ''}<p>${esc(L(i, 'desc'))}</p>
     ${i.allergens.length ? `<p class="sm muted">${t('dish.allergens')}: ${i.allergens.map(a => ALLERGENS[a][isEnglish() ? 1 : 0].toLowerCase()).join(', ')}</p>` : ''}
-    ${groups.map(g => `<fieldset class="option-group"><legend>${esc(L(g))} ${UI.pill(t(g.type === 'single' ? 'dish.required' : 'dish.optional'))}</legend>${g.choices.map((c, n) => `<label class="option"><input type="${g.type === 'single' ? 'radio' : 'checkbox'}" name="g:${g.id}" value="${c.id}" data-price="${c.price}" data-change="dishPrice" ${g.type === 'single' && !n ? 'checked' : ''}><span class="grow">${esc(L(c))}</span>${c.price ? `<span class="num muted">+${km(c.price)}</span>` : ''}</label>`).join('')}</fieldset>`).join('')}
-    ${UI.area(t('dish.note'), 'note', '', { attrs: `maxlength="140" placeholder="${t('dish.notePh')}"` })}<input type="hidden" name="qty" value="1">
-    <div class="buy-bar"><div class="stepper big"><button type="button" data-act="dishQty" data-step="-1" aria-label="${t('common.less')}">−</button><b id="dish-qty">1</b><button type="button" data-act="dishQty" data-step="1" aria-label="${t('common.more')}">+</button></div><button class="btn grow" type="submit">${t('dish.add')} <span id="dish-price" class="num">${km(i.price)}</span></button></div></form>`);
+    ${groups.map(g => `<fieldset class="option-group"><legend>${esc(L(g))} ${UI.pill(t(g.type === 'single' ? 'dish.required' : 'dish.optional'))}</legend>${g.choices.map((c, n) => `<label class="option"><input type="${g.type === 'single' ? 'radio' : 'checkbox'}" name="g:${g.id}" value="${c.id}" data-price="${c.price}" data-change="dishPrice" ${chosen(g, c, n) ? 'checked' : ''}><span class="grow">${esc(L(c))}</span>${c.price ? `<span class="num muted">+${km(c.price)}</span>` : ''}</label>`).join('')}</fieldset>`).join('')}
+    ${i.parts.length ? `<fieldset class="option-group"><legend>${t('dish.leaveOut')} ${UI.pill(t('dish.optional'))}</legend><div class="leave-out">${i.parts.map(p => `<label class="chip"><input type="checkbox" name="without" value="${p.id}" ${line?.without?.includes(p.id) ? 'checked' : ''}>${t('dish.no')} ${esc(L(p))}</label>`).join('')}</div></fieldset>` : ''}
+    ${UI.area(t('dish.note'), 'note', line?.note || '', { attrs: `maxlength="140" placeholder="${t('dish.notePh')}"` })}<input type="hidden" name="qty" value="${qty}">
+    <div class="buy-bar"><div class="stepper big"><button type="button" data-act="dishQty" data-step="-1" aria-label="${t('common.less')}">−</button><b id="dish-qty">${qty}</b><button type="button" data-act="dishQty" data-step="1" aria-label="${t('common.more')}">+</button></div><button class="btn grow" type="submit">${t(line ? 'common.save' : 'dish.add')} <span id="dish-price" class="num">${km(base)}</span></button></div></form>`);
   Changes.dishPrice();
 };
 Changes.dishPrice = () => {
-  const form = $('form[data-form=addToCart]'), i = byId(Venues.get(form.dataset.venue).items, form.dataset.id);
+  const form = $('form[data-form=addToCart]');
   const extra = $$('input[data-price]:checked', form).reduce((s, x) => s + Number(x.dataset.price), 0);
-  $('#dish-price').textContent = km((i.price + extra) * Number(form.qty.value));
+  $('#dish-price').textContent = km((Number(form.dataset.base) + extra) * Number(form.qty.value));
 };
 Actions.dishQty = d => { const form = $('form[data-form=addToCart]'); form.qty.value = Math.min(20, Math.max(1, Number(form.qty.value) + Number(d.step))); $('#dish-qty').textContent = form.qty.value; Changes.dishPrice(); };
 
@@ -142,12 +173,16 @@ Forms.addToCart = (d, form) => {
   const v = Venues.get(form.dataset.venue), item = byId(v.items, form.dataset.id), choices = {};
   if (!item?.available) { UI.closeModal(); render(); UI.toast(t('cart.dropped')); return; }
   $$('input[name^="g:"]:checked', form).forEach(x => { (choices[x.name.slice(2)] ||= []).push(x.value); });
-  pendingAdd = { venueId: v.id, itemId: item.id, qty: Number(d.qty), choices, note: d.note.trim() };
+  const line = { itemId: item.id, qty: Number(d.qty), choices, without: new FormData(form).getAll('without'), note: d.note.trim() }, lines = form.dataset.for === 'entry' ? Entry.lines : state.cart.lines, at = form.dataset.line;
+  if (at !== '' || form.dataset.for === 'entry') { // change a line, or add to an order that staff enter
+    if (at !== '') lines.splice(Number(at), 1); Cart.put(lines, line, at === '' ? lines.length : Number(at)); Store.save(); UI.closeModal(); render(); UI.toast(t(at !== '' ? 'common.saved' : 'entry.added')); return;
+  }
+  pendingAdd = { venueId: v.id, line };
   if (Cart.count() && state.cart.venueId !== v.id) UI.confirm(t('cart.switchTitle'), t('cart.switchText', { a: esc(Cart.venue?.name), b: esc(v.name) }), t('cart.switchYes'), 'confirmAdd');
   else Actions.confirmAdd();
 };
 Actions.confirmAdd = () => {
   const p = pendingAdd, v = Venues.get(p.venueId);
-  Cart.add(v, byId(v.items, p.itemId), p.qty, p.choices, p.note); pendingAdd = null;
+  Cart.add(v, p.line); pendingAdd = null;
   Store.save(); UI.closeModal(); render(); UI.toast(t('cart.added'));
 };

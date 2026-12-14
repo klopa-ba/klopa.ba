@@ -44,7 +44,7 @@
 
 /* Live order board */
 .board { display: grid; grid-template-columns: repeat(6, minmax(188px, 1fr)); gap: 10px; overflow-x: auto; align-items: start; padding-bottom: var(--s3); scroll-snap-type: x proximity; }
-.column { background: #efe8e2; border-radius: var(--r-md); padding: 10px; min-height: 58vh; scroll-snap-align: start; display: grid; gap: 8px; align-content: start; }
+.column { background: #efe8e2; border-radius: var(--r-md); padding: 10px; min-height: 58vh; scroll-snap-align: start; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; }
 .column.col-new { background: var(--accent-soft); }
 .column > header { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px 4px; font-weight: 650; font-size: var(--fs-sm); color: var(--ink); }
 .ticket { background: var(--paper); border-radius: 10px; padding: 12px; display: grid; gap: 8px; font-size: var(--fs-sm); box-shadow: 0 1px 3px #2a1a1f1c; }
@@ -57,7 +57,6 @@
 .timer.warn { background: var(--mustard-soft); color: var(--mustard-ink); }
 .timer.late { background: var(--danger); color: #fff; }
 .ticket ul { display: grid; gap: 2px; }
-.ticket .note { background: var(--mustard-soft); color: var(--mustard-ink); border-radius: 6px; padding: 5px 8px; font-size: var(--fs-xs); }
 .ticket .actions { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
 .ticket .btn { min-height: 40px; padding: 6px 10px; font-size: var(--fs-sm); }
 .time-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); }

@@ -10,10 +10,11 @@ Pages.business.menu = () => {
     (v.categories.map((c, n) => {
       const items = v.items.filter(i => i.cat === c.id && (!q || fold(i.name + ' ' + i.nameEn).includes(q))); if (q && !items.length) return '';
       return `<section class="panel"><div class="panel-head"><h2>${esc(L(c))} <span class="muted sm">${items.length}</span></h2><div class="row" style="gap:6px">${n ? UI.iconBtn('up', t('menu.moveUp'), 'categoryMove', { id: c.id, step: -1 }) : ''}${n < v.categories.length - 1 ? UI.iconBtn('down', t('menu.moveDown'), 'categoryMove', { id: c.id, step: 1 }) : ''}${UI.iconBtn('edit', t('menu.editCategory'), 'categoryOpen', { id: c.id })}${UI.iconBtn('trash', t('menu.deleteCategory'), 'categoryDelete', { id: c.id })}${UI.iconBtn('plus', t('menu.addItem'), 'itemOpen', { cat: c.id })}</div></div>
-        ${items.map(i => `<div class="menu-row ${i.available ? '' : 'off'}">${UI.thumb(i, 'sm')}<div class="grow"><strong>${esc(L(i))}</strong><br><small>${esc(L(i, 'desc'))}</small></div><strong class="num">${km(i.price)}</strong>${UI.toggle(t(i.available ? 'menu.available' : 'menu.unavailable'), 'itemAvailable', i.available, { id: i.id })}${UI.iconBtn('edit', `${t('common.edit')}: ${L(i)}`, 'itemOpen', { id: i.id })}${UI.iconBtn('trash', `${t('common.delete')}: ${L(i)}`, 'itemDelete', { id: i.id })}</div>`).join('') || `<p class="muted sm">${t('menu.emptyCategory')}</p>`}</section>`;
+        ${items.map(i => `<div class="menu-row ${i.available ? '' : 'off'}">${UI.thumb(i, 'sm')}<div class="grow"><strong>${esc(L(i))}</strong> <span class="labels">${labelPills(i)}</span><br><small>${esc(L(i, 'desc'))}</small></div>${Sale.on(i) ? placePill(i.saleIn) : ''}<strong class="num">${priceTag(i)}</strong>${UI.iconBtn('star', t(i.recommended ? 'menu.unpick' : 'menu.pick', { n: L(i) }), 'itemPick', { id: i.id, cls: i.recommended ? 'on' : '', fill: i.recommended })}${UI.toggle(t(i.available ? 'menu.available' : 'menu.unavailable'), 'itemAvailable', i.available, { id: i.id })}${UI.iconBtn('edit', `${t('common.edit')}: ${L(i)}`, 'itemOpen', { id: i.id })}${UI.iconBtn('trash', `${t('common.delete')}: ${L(i)}`, 'itemDelete', { id: i.id })}</div>`).join('') || `<p class="muted sm">${t('menu.emptyCategory')}</p>`}</section>`;
     }).join('') || UI.empty(t('menu.noneTitle'), t('menu.noneText'), UI.btn(t('menu.addCategory'), 'categoryOpen'), 'bread')) + '</div>';
 };
 Inputs.menuSearch = el => { menuQuery = el.value; render(); };
+Actions.itemPick = d => { const i = byId(myVenue().items, d.id); i.recommended = !i.recommended; Store.save(); render(); UI.toast(t(i.recommended ? 'menu.picked' : 'menu.unpicked', { n: L(i) })); };
 Changes.itemAvailable = el => { const i = byId(myVenue().items, el.dataset.id); i.available = el.checked; Store.save(); render(); UI.toast(t(el.checked ? 'menu.nowOn' : 'menu.nowOff', { n: L(i) })); };
 
 /* ---- Categories ---- */
@@ -31,16 +32,19 @@ Actions.categoryDeleteYes = d => { const v = myVenue(); v.categories = v.categor
 /* ---- Dishes ---- */
 let itemPhoto = null; // photo chosen in the open form (small JPEG as text)
 Actions.itemOpen = d => {
-  const v = myVenue(), i = byId(v.items, d.id) || { cat: d.cat, art: 'mixed', allergens: [], groups: [], available: true, price: '' }; itemPhoto = i.photo || null;
+  const v = myVenue(), i = byId(v.items, d.id) || { cat: d.cat, art: 'mixed', allergens: [], groups: [], labels: [], parts: [], available: true, price: '' }; itemPhoto = i.photo || null;
   if (!v.categories.length) { UI.toast(t('menu.categoryFirst')); return; }
   UI.modal(t(i.id ? 'menu.editItem' : 'menu.addItem'), `<form data-form="item" data-id="${i.id || ''}" novalidate>
     <div class="row top"><span id="item-preview">${UI.thumb(i)}</span><div class="stack tight grow"><label class="label" for="f-photo">${t('menu.photo')}</label><input id="f-photo" type="file" accept="image/*" data-change="itemPhoto"><div class="field">${`<select name="art" aria-label="${t('menu.drawing')}" data-change="itemArt">${UI.options([...new Set([i.art, ...Object.values(DISHES).map(x => x.art)])].map(a => [a, artLabel(a)]), i.art)}</select>`}<small>${t('menu.photoHint')}</small></div></div></div>
     <div class="field-row">${UI.field(t('common.nameBs'), 'name', i.name)}${UI.field(t('common.nameEn'), 'nameEn', i.nameEn)}</div>
-    <div class="field-row">${UI.select(t('menu.category'), 'cat', v.categories.map(c => [c.id, L(c)]), i.cat)}${UI.money(t('menu.price'), 'price', i.price)}</div>
+    <div class="field-row">${UI.select(t('menu.category'), 'cat', v.categories.map(c => [c.id, L(c)]), i.cat)}${UI.money(t('menu.price'), 'price', i.price)}${UI.money(t('menu.was'), 'was', i.was ?? '', { hint: t('menu.wasHint') })}${UI.select(t('menu.saleIn'), 'saleIn', PLACES.map(p => [p, t('place.' + p)]), i.saleIn || 'both')}</div>
     ${UI.area(t('menu.descBs'), 'desc', i.desc, { attrs: 'maxlength="160"' })}${UI.field(t('menu.descEn'), 'descEn', i.descEn)}
+    <fieldset class="stack tight"><legend class="label">${t('menu.labels')}</legend><div class="checks">${Object.entries(DISH_LABELS).map(([k, a]) => UI.check(a[isEnglish() ? 1 : 0], 'labels', k, i.labels.includes(k))).join('')}</div></fieldset>
+    <div class="field-row">${UI.field(t('menu.highlight'), 'highlight', i.highlight, { hint: t('menu.highlightHint'), attrs: 'maxlength="30"' })}${UI.field(t('menu.highlightEn'), 'highlightEn', i.highlightEn, { attrs: 'maxlength="30"' })}</div>
+    ${UI.area(t('menu.parts'), 'parts', i.parts.map(p => p.name + (p.nameEn ? ` | ${p.nameEn}` : '')).join('\n'), { hint: t('menu.partsHint'), attrs: 'rows="3"' })}
     <fieldset class="stack tight"><legend class="label">${t('dish.allergens')}</legend><div class="checks">${Object.entries(ALLERGENS).map(([k, a]) => UI.check(a[isEnglish() ? 1 : 0], 'allergens', k, i.allergens.includes(k))).join('')}</div></fieldset>
     <fieldset class="stack tight"><legend class="label">${t('menu.groups')}</legend><div class="checks">${v.optionGroups.map(g => UI.check(L(g), 'groups', g.id, i.groups.includes(g.id))).join('') || `<p class="muted sm">${t('menu.noGroups')}</p>`}</div></fieldset>
-    <label class="check"><input type="checkbox" name="available" ${i.available ? 'checked' : ''}>${t('menu.available')}</label>${UI.error()}<div class="modal-foot">${UI.btn(t('common.back'), 'close', { cls: 'light' })}${UI.submit(t('common.save'))}</div></form>`);
+    <div class="checks"><label class="check"><input type="checkbox" name="available" ${i.available ? 'checked' : ''}>${t('menu.available')}</label><label class="check"><input type="checkbox" name="recommended" ${i.recommended ? 'checked' : ''}>${t('menu.recommend')}</label></div>${UI.error()}<div class="modal-foot">${UI.btn(t('common.back'), 'close', { cls: 'light' })}${UI.submit(t('common.save'))}</div></form>`);
 };
 /** Name of a drawing = first dish that uses it. */
 const artLabel = a => L(Object.values(DISHES).find(x => x.art === a) || { name: a });
@@ -56,7 +60,9 @@ Changes.itemPhoto = el => {
 Forms.item = (d, form) => {
   const v = myVenue(), price = parseMoney(d.price), all = new FormData(form);
   if (d.name.trim().length < 2) return formError(form, t('error.name')); if (!(price > 0 && price < 1000)) return formError(form, t('error.price'));
-  const values = { name: d.name.trim(), nameEn: d.nameEn.trim(), desc: d.desc.trim(), descEn: d.descEn.trim(), cat: d.cat, price, art: d.art, photo: itemPhoto, allergens: all.getAll('allergens'), groups: all.getAll('groups'), available: Boolean(d.available) };
+  const was = d.was.trim() ? parseMoney(d.was) : null, old = byId(v.items, form.dataset.id); if (was !== null && !(was > price)) return formError(form, t('error.was'));
+  const parts = d.parts.split('\n').map(x => x.split('|').map(y => y.trim())).filter(x => x[0]).map(([name, nameEn = ''], n) => ({ id: old?.parts.find(p => p.name === name)?.id || newId('p') + n, name, nameEn }));
+  const values = { name: d.name.trim(), nameEn: d.nameEn.trim(), desc: d.desc.trim(), descEn: d.descEn.trim(), cat: d.cat, price, art: d.art, photo: itemPhoto, allergens: all.getAll('allergens'), groups: all.getAll('groups'), available: Boolean(d.available), was, saleIn: d.saleIn, recommended: Boolean(d.recommended), labels: all.getAll('labels'), highlight: d.highlight.trim(), highlightEn: d.highlightEn.trim(), parts };
   const i = byId(v.items, form.dataset.id); if (i) Object.assign(i, values); else v.items.push({ id: newId('i'), ...values });
   Store.save(); UI.closeModal(); render(); UI.toast(t('common.saved'));
 };

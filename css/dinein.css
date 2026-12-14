@@ -14,9 +14,9 @@
 .board.simple { grid-template-columns: minmax(250px, 1fr) minmax(280px, 1.7fr) minmax(220px, .8fr); }
 .board.simple .col-inprogress { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); align-items: start; }
 .board.simple .col-inprogress > header, .board.simple .col-inprogress > p { grid-column: 1 / -1; }
-.ticket .actions { display: flex; }
-.ticket .actions .btn:first-child { flex: 1; }
-.ticket .actions .btn.light { flex: none; white-space: nowrap; }
+.ticket .actions { display: flex; flex-wrap: wrap; }
+.ticket .actions .btn:first-child { flex: 1 1 84px; }
+.ticket .actions .btn.light { flex: 1 0 auto; white-space: nowrap; }
 .ticket button.pill:hover { text-decoration: underline; }
 .flow-card { align-items: flex-start; }
 .flow-card input { margin-top: 3px; }
@@ -71,6 +71,9 @@
 .table-card.is-new { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .table-card.is-waiter, .table-card.is-bill { border-color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); background: #fff8f7; }
 .reward-line { margin-bottom: var(--s3); }
+.stack > .reward-line { margin: 0; }
+.loyalty-line { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--muted); }
+.loyalty-line .icon { width: 18px; height: 18px; flex: none; }
 .reward-line:has(input:disabled) { opacity: .65; cursor: default; }
 [data-form=settle] .notice { margin-bottom: var(--s3); }
 .steps { display: grid; gap: 12px; margin-top: 12px; counter-reset: step; font-size: var(--fs-sm); }

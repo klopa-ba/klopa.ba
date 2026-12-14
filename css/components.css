@@ -6,7 +6,8 @@
 .row.wrap, .chips { flex-wrap: wrap; }
 .row.top { align-items: flex-start; }
 .grow { flex: 1; min-width: 0; }
-.stack { display: grid; gap: var(--s4); }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
+input[type=file] { max-width: 100%; }
 .stack.tight { gap: var(--s2); }
 .muted { color: var(--muted); }
 .sm { font-size: var(--fs-sm); }
@@ -83,7 +84,7 @@
 .empty .art { width: 110px; height: 110px; }
 
 /* ---- Forms ---- */
-.field { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; min-width: 0; }
 .field > label, .label { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
 .field small { line-height: 1.4; }
 .input, .field input:not([type=checkbox], [type=radio], [type=file]), .field select, .field textarea { width: 100%; min-height: 44px; padding: 9px 12px; background: var(--paper); border: 1px solid #d8cdc4; border-radius: var(--r-sm); }
@@ -143,15 +144,15 @@ dialog.wide { width: min(780px, calc(100vw - 24px)); }
 dialog::backdrop { background: #2a1a1f80; }
 .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s4); padding: 20px 22px 12px; }
 .modal-head p { font-size: var(--fs-sm); color: var(--muted); margin-top: 4px; }
-.modal-body { padding: 4px 22px 20px; overflow-y: auto; display: grid; gap: var(--s4); align-content: start; }
-.modal-body > form { display: grid; gap: var(--s4); }
+.modal-body { padding: 4px 22px 20px; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); align-content: start; }
+.modal-body > form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
 .modal-foot { display: flex; justify-content: flex-end; gap: var(--s3); flex-wrap: wrap; padding-top: var(--s4); border-top: 1px solid var(--line); }
 #toast { position: fixed; inset: auto auto 28px 50%; transform: translateX(-50%); margin: 0; border: 0; background: var(--ink); color: #fff; padding: 13px 20px; border-radius: 10px; font-size: var(--fs-sm); font-weight: 550; box-shadow: var(--shadow-lg); max-width: min(92vw, 480px); }
 #toast.alert { background: var(--accent); font-size: 1rem; }
 
 /* ---- Pictures ---- */
 .art { display: block; }
-.thumb { width: 64px; height: 64px; border-radius: 12px; overflow: hidden; flex: none; background: var(--bg); }
+.thumb { display: block; width: 64px; height: 64px; border-radius: 12px; overflow: hidden; flex: none; background: var(--bg); }
 .thumb img, .thumb svg { width: 100%; height: 100%; object-fit: cover; }
 .thumb.sm { width: 44px; height: 44px; border-radius: 9px; }
 .venue-logo { width: 48px; height: 48px; border-radius: 13px; display: grid; place-items: center; font: 800 1.05rem/1 var(--font-head); letter-spacing: -.03em; color: #fff; flex: none; }
