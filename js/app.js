@@ -12,7 +12,7 @@ const lastPage = {}; // where each role was left, so switching roles returns to 
 Actions.role = d => { const [page, param] = lastPage[d.to] || ['home']; go(d.to, page, param); };
 Actions.lang = d => { state.lang = d.to; Store.save(); render(); };
 Actions.resetAsk = () => UI.confirm(t('demo.resetTitle'), t('demo.resetText'), t('demo.reset'), 'resetYes', {}, 'danger');
-Actions.resetYes = () => { Store.reset(); checkout = null; cashDay = null; Board.reset(); Object.keys(lastPage).forEach(k => delete lastPage[k]); UI.closeModal(); go('customer', 'home'); UI.toast(t('demo.resetDone')); };
+Actions.resetYes = () => { Store.reset(); checkout = null; cashDay = null; Board.filter = ''; Board.reset(); Object.keys(lastPage).forEach(k => delete lastPage[k]); UI.closeModal(); go('customer', 'home'); UI.toast(t('demo.resetDone')); };
 
 /* ---------------- Router: #role/page/param ---------------- */
 function go(role, page = 'home', param = '') {
@@ -27,7 +27,12 @@ function route() {
   let [role, page, param] = location.hash.slice(1).split('/');
   // Direct venue link: index.html?venue=pizzeria-roma
   const direct = new URLSearchParams(location.search).get('venue');
-  if (!role && direct) [role, page, param] = ['customer', 'venue', direct];
+  if (!role && direct) {
+    [role, page, param] = ['customer', 'venue', direct];
+    // QR code on a table: index.html?venue=pizzeria-roma&t=CODE
+    const code = new URLSearchParams(location.search).get('t'), v = Venues.get(direct);
+    if (code) { const ok = Tables.enter(v, code); if (ok) Store.save(); setTimeout(() => UI.toast(ok ? t('table.welcome', { n: Tables.session(v.id).name }) : t('table.badCode')), 50); }
+  }
   if (!Pages[role]) role = 'customer'; if (!Pages[role][page]) page = 'home';
   if (role !== Route.role) Board.reset();
   Object.assign(Route, { role, page, param: param ? decodeURIComponent(param) : '' }); lastPage[role] = [page, Route.param];

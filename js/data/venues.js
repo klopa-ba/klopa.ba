@@ -117,6 +117,21 @@ const VENUE_SEED = [
     menu: 'cevapi,pljeska,sudzukice,raznjici,file,mijesano,punjena,shopska,sezonska,pomfrit,ajvars,kajmaks,somuns,baklava,jogurt,cola,voda' },
 ];
 
+/* Venues where guests order at the table.
+   perDay: average table orders a day in the demo history   areas: [area, tables, seats]
+   loyalty: [visits to a reward, minimum bill KM, 'amount' | 'percent' | 'dish', value or dish id] */
+const DINE_SEED = {
+  'pizzeria-roma': { perDay: 10, areas: [['Sala', 8, 4], ['Bašta', 4, 4]], loyalty: [8, 10, 'amount', 10] },
+  'soni-han': { perDay: 4, areas: [['Sala', 10, 4]], loyalty: [10, 8, 'dish', 'cevapi'] },
+  'kafe-panonika': { perDay: 3, areas: [['Sala', 6, 2], ['Terasa', 6, 4]], loyalty: [6, 5, 'dish', 'cheesecake'] },
+  'kod-nane': { perDay: 3, areas: [['Sala', 8, 4]], loyalty: [8, 10, 'percent', 20] },
+  burgeraj: { perDay: 2, areas: [['Sala', 6, 4]] },
+  'neretvanski-tanjir': { perDay: 2, areas: [['Sala', 8, 4], ['Uz rijeku', 6, 4]], loyalty: [6, 20, 'amount', 15] },
+  'vrbas-grill': { perDay: 2, areas: [['Sala', 10, 4]] },
+};
+/** Venues that work with three steps only: New, In progress, Completed. */
+const SIMPLE_WORKFLOW = ['kafe-panonika', 'brzi-griz', 'slatka-coska', 'pekara-zrno', 'kafe-na-obali', 'pekara-jutro', 'kod-mehe'];
+
 const STREETS = {
   tuzla: ['Slavka Mičića 12', 'Armije BiH 7', 'Rudarska 33', 'Maršala Tita 102', 'Husinskih rudara 18'],
   sarajevo: ['Ferhadija 21', 'Zmaja od Bosne 50', 'Hamdije Čemerlića 9', 'Logavina 14', 'Radnička 5'],
@@ -132,7 +147,11 @@ const CUSTOMER_SEED = [
   ['Ante Zovko', 'mostar', 0], ['Marija Raguž', 'mostar', 0], ['Elvir Penava', 'mostar', 0], ['Lucija Bošnjak', 'mostar', 0],
   ['Milan Đurić', 'banjaluka', 0], ['Tijana Lukić', 'banjaluka', 0], ['Stefan Babić', 'banjaluka', 5], ['Maja Vidović', 'banjaluka', 0], ['Ognjen Kos', 'banjaluka', 0],
   ['Nermin Huskić', 'zenica', 0], ['Azra Begić', 'zenica', 0], ['Anel Čosić', 'zenica', 0], ['Medina Suljić', 'zenica', 0],
+  ['Jasna Imširović', 'tuzla', 0], ['Almir Hadžić', 'tuzla', 0], ['Nina Petrović', 'tuzla', 0], ['Kemal Bešić', 'tuzla', 0], ['Emina Gutić', 'tuzla', 0], ['Dino Jahić', 'tuzla', 0], ['Vesna Tadić', 'tuzla', 0], ['Samir Karić', 'tuzla', 0], ['Aida Selimović', 'tuzla', 0], ['Goran Ilić', 'tuzla', 0],
 ];
+
+/* Guests who come once or twice, so reports show a believable mix of new and returning guests. */
+const OCCASIONAL_SEED = ['Lejla', 'Adnan', 'Sanja', 'Muhamed', 'Ivana', 'Edin', 'Zerina', 'Marko', 'Alma', 'Denis', 'Selma', 'Igor'].flatMap((first, i) => ['Mustafić', 'Kovač', 'Dedić', 'Pavlović', 'Smajić', 'Hasanović', 'Nikolić'].filter((_, n) => n === i % 7 || n === (i + 3) % 7).map(last => [`${first} ${last}`, 'tuzla', 0]));
 
 const REVIEW_SEED = [
   [5, 'Stiglo toplo i prije vremena. Naručujemo opet!'], [5, 'Najbolje što sam jeo ove godine, porcija je ogromna.'], [4, 'Odlična hrana, dostava je kasnila desetak minuta.'],

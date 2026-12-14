@@ -21,7 +21,8 @@ const UI = {
   submit: (label, cls = '') => `<button type="submit" class="btn ${cls}">${label}</button>`,
   iconBtn: (ic, label, act, { cls = '', fill = false, ...d } = {}) => `<button type="button" class="icon-btn ${cls}" data-act="${act}"${data(d)} aria-label="${esc(label)}" title="${esc(label)}">${icon(ic, fill)}</button>`,
   pill: (label, tone = '') => `<span class="pill ${tone}">${label}</span>`,
-  status: s => UI.pill(t('status.' + s), STATUS[s].tone),
+  status: o => UI.pill(Orders.label(o), STATUS[o.status].tone),
+  channel: (o, cls = '') => `<span class="channel ${o.type} ${cls}">${icon(CHANNEL_ICON[o.type])}${o.type === 'dinein' ? t('table.n', { n: esc(o.table) }) : o.type === 'delivery' ? esc(o.zone) || t('type.delivery') : t('type.pickup')}</span>`,
   count: n => n ? `<span class="count">${n > 99 ? '99+' : n}</span>` : '',
   stars: r => r.count ? `<span class="stars">★ ${num(r.avg, 1)}</span> <span class="muted">(${r.count})</span>` : `<span class="muted">${t('venue.new')}</span>`,
   starRow: n => `<span class="stars" aria-label="${n}/5">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span>`,
@@ -88,13 +89,13 @@ function orderReceipt(o) {
   const v = Venues.get(o.venueId);
   return `<div class="receipt-shadow"><div class="receipt"><div class="receipt-head"><strong>${esc(v?.name)}</strong><small>${o.id}, ${fmtWhen(o.createdAt)}</small></div>${o.items.map(orderLine).join('')}<div class="receipt-sep"></div>
     <div class="receipt-line"><span>${t('cart.subtotal')}</span><span class="num">${km(o.subtotal)}</span></div>${o.type === 'delivery' ? `<div class="receipt-line"><span>${t('cart.delivery')}${o.zone ? ` (${esc(o.zone)})` : ''}</span><span class="num">${km(o.fee)}</span></div>` : ''}
-    <div class="receipt-total"><span>${t('cart.cashTotal')}</span><span class="num">${km(o.total)}</span></div>${o.changeFrom ? `<div class="receipt-line"><span>${t('checkout.changeFor', { n: km(o.changeFrom) })}</span><span class="num">${km(o.changeFrom - o.total)}</span></div>` : ''}</div></div>`;
+    ${o.discount ? `<div class="receipt-line"><span>${t('loy.receipt')}</span><span class="num">${km(-o.discount)}</span></div>` : ''}<div class="receipt-total"><span>${t('cart.cashTotal')}</span><span class="num">${km(o.total)}</span></div>${o.changeFrom ? `<div class="receipt-line"><span>${t('checkout.changeFor', { n: km(o.changeFrom) })}</span><span class="num">${km(o.changeFrom - o.total)}</span></div>` : ''}</div></div>`;
 }
 /** Order detail for Business and Admin. */
 function orderModal(id, footer = '') {
   const o = Orders.get(id), v = Venues.get(o.venueId);
-  UI.modal(`${o.id} ${UI.status(o.status)}`, `<div class="grid-2" style="margin:0"><div class="stack"><dl class="detail-list">
-    <dt>${t('order.venue')}</dt><dd>${esc(v?.name)}, ${esc(v ? Venues.cityName(v) : '')}</dd><dt>${t('order.customer')}</dt><dd>${esc(o.name)}</dd><dt>${t('common.phone')}</dt><dd>${esc(o.phone)}</dd><dt>${t('order.type')}</dt><dd>${t('type.' + o.type)}</dd>
+  UI.modal(`${o.id} ${UI.status(o)}`, `<div class="grid-2" style="margin:0"><div class="stack"><dl class="detail-list">
+    <dt>${t('order.venue')}</dt><dd>${esc(v?.name)}, ${esc(v ? Venues.cityName(v) : '')}</dd><dt>${t('order.customer')}</dt><dd>${esc(Orders.who(o))}</dd>${o.phone ? `<dt>${t('common.phone')}</dt><dd>${esc(o.phone)}</dd>` : ''}<dt>${t('order.type')}</dt><dd>${t('type.' + o.type)}</dd>${o.table ? `<dt>${t('table.one')}</dt><dd>${esc(o.table)}</dd>` : ''}
     ${o.address ? `<dt>${t('common.address')}</dt><dd>${esc(o.address)}, ${esc(o.zone)}${o.addressNote ? `<br>${esc(o.addressNote)}` : ''}</dd>` : ''}${o.scheduled ? `<dt>${t('order.scheduled')}</dt><dd>${fmtWhen(o.scheduled)}</dd>` : ''}
     ${o.reason ? `<dt>${t('order.reason')}</dt><dd>${TEXTS['reject.' + o.reason] ? t('reject.' + o.reason) : esc(o.reason)}</dd>` : ''}</dl>${o.note ? `<p class="notice amber">${esc(o.note)}</p>` : ''}
     <div><p class="label">${t('order.history')}</p>${o.history.map(h => `<div class="receipt-line"><span>${t('status.' + h.s)}</span><span class="muted num">${fmtTime(h.at)}</span></div>`).join('')}</div></div>${orderReceipt(o)}</div>${footer ? `<div class="modal-foot">${footer}</div>` : ''}`, { wide: true });

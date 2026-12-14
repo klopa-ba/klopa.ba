@@ -1,0 +1,110 @@
+/* Ordering at the table, QR codes, loyalty cards, and the parts of the order board that tell channels apart. */
+
+/* ---- Where an order goes: same colours as in reports ---- */
+.channel { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 6px; font-size: var(--fs-xs); font-weight: 700; line-height: 1.4; white-space: nowrap; }
+.channel .icon { width: 15px; height: 15px; }
+.channel.delivery { background: #fbe5df; color: #9c2712; }
+.channel.dinein { background: #dfecf7; color: #1b5483; }
+.channel.pickup { background: #fbeccb; color: #744c00; }
+.channel.wide { font-size: var(--fs-sm); justify-self: start; }
+
+/* ---- Order board ---- */
+.board-tools { display: flex; flex-wrap: wrap; gap: var(--s3); justify-content: space-between; align-items: center; margin-bottom: var(--s3); }
+.board-tools .icon { width: 17px; height: 17px; }
+.board.simple { grid-template-columns: minmax(250px, 1fr) minmax(280px, 1.7fr) minmax(220px, .8fr); }
+.board.simple .col-inprogress { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); align-items: start; }
+.board.simple .col-inprogress > header, .board.simple .col-inprogress > p { grid-column: 1 / -1; }
+.ticket .actions { display: flex; }
+.ticket .actions .btn:first-child { flex: 1; }
+.ticket .actions .btn.light { flex: none; white-space: nowrap; }
+.ticket button.pill:hover { text-decoration: underline; }
+.flow-card { align-items: flex-start; }
+.flow-card input { margin-top: 3px; }
+.flow-card > span { display: grid; gap: 6px; }
+.flow-steps { display: flex; flex-wrap: wrap; gap: 4px; }
+.flow-steps i { font-style: normal; font-size: var(--fs-xs); background: #efe9e4; border-radius: 5px; padding: 2px 7px; }
+
+/* ---- Guest at a table ---- */
+.scan-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; color: #fff; font-size: var(--fs-sm); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; position: relative; text-align: left; }
+.scan-frame { display: grid; justify-items: center; gap: 12px; text-align: center; padding: 8px 20px; color: var(--muted); }
+.scan-frame .icon { width: 84px; height: 84px; color: var(--ink); stroke-width: 1.2; }
+.table-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4); background: #dfecf7; color: #173f60; border-radius: var(--r-md); padding: 14px 16px; margin-bottom: var(--s4); }
+.stack > .table-bar { margin: 0; }
+.table-bar strong { color: #10304a; }
+.table-bar .grow { min-width: 190px; }
+.table-no { background: #1b5483; color: #fff; border-radius: 12px; min-width: 58px; padding: 7px 12px; display: grid; justify-items: center; line-height: 1.1; }
+.table-no small { color: #cfe3f4; }
+.table-no b { font: 800 1.5rem/1.1 var(--font-head); }
+/* A guest at the table came for the menu, so the venue header is short on phones. */
+.at-table .back { margin-bottom: 10px; }
+@media (max-width: 759px) {
+  .at-table .venue-hero .cover { height: 84px; }
+  .at-table .venue-top { margin-bottom: var(--s3); }
+  .at-table .venue-top p:not(.notice), .at-table .venue-top .meta { display: none; }
+}
+.meta .gift { color: #1d5b3c; font-weight: 600; }
+
+/* ---- Loyalty card ---- */
+.stamp-card { background: var(--card); color: #fff; border-radius: var(--r-md); padding: 16px 18px; display: grid; gap: 12px; margin-bottom: var(--s4); background-image: linear-gradient(#0003, #0003); }
+.stack > .stamp-card, .card-grid .stamp-card { margin: 0; }
+.stamp-card small { color: #fffd; }
+.stamps { display: flex; flex-wrap: wrap; gap: 8px; }
+.stamps i { width: 36px; height: 36px; border-radius: 50%; border: 2px dashed #ffffff80; display: grid; place-items: center; }
+.stamps i.on { background: #fff; border: 2px solid #fff; color: var(--card); }
+.stamps i .icon { width: 18px; height: 18px; stroke-width: 2.4; }
+.stamps i.last { border-style: solid; }
+.stamps i.last:not(.on) .icon { stroke-width: 1.8; }
+.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--s4); }
+.card-grid .stamp-card { height: 100%; }
+.stamp-track { display: inline-block; width: 70px; height: 8px; border-radius: 4px; background: var(--chart-track); overflow: hidden; vertical-align: middle; }
+.stamp-track i { display: block; height: 100%; background: var(--herb); }
+
+/* ---- Tables in the business view ---- */
+.table-area { margin: var(--s5) 0; }
+.table-area h2 { font-size: 1.1rem; margin-bottom: 10px; }
+.table-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: var(--s3); }
+.table-card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md); padding: 14px; display: grid; gap: 6px; text-align: left; align-content: start; transition: border-color .15s; }
+.table-card:hover { border-color: #a9978b; }
+.table-card b { font: 800 1.5rem/1 var(--font-head); color: var(--ink); }
+.table-card .total { font-weight: 650; }
+.table-card.is-free { background: transparent; border-style: dashed; border-color: #d3c6bc; }
+.table-card.is-new { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.table-card.is-waiter, .table-card.is-bill { border-color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); background: #fff8f7; }
+.reward-line { margin-bottom: var(--s3); }
+.reward-line:has(input:disabled) { opacity: .65; cursor: default; }
+[data-form=settle] .notice { margin-bottom: var(--s3); }
+.steps { display: grid; gap: 12px; margin-top: 12px; counter-reset: step; font-size: var(--fs-sm); }
+.steps li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; counter-increment: step; }
+.steps li::before { content: counter(step); width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-size: var(--fs-xs); font-weight: 700; }
+
+/* ---- QR codes ---- */
+.qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: var(--s3); }
+.qr-tile { border: 1px solid var(--line); border-radius: 10px; padding: 6px 6px 10px; display: grid; justify-items: center; gap: 2px; background: #fff; }
+.qr-tile:hover { border-color: var(--accent); }
+.qr-tile b { font-size: 1.1rem; color: var(--ink); }
+.qr { width: 100%; height: auto; }
+.qr-card { border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; display: grid; justify-items: center; align-content: start; gap: 6px; text-align: center; padding-bottom: 14px; background: #fff; }
+.qr-card header { background: var(--card); color: #fff; width: 100%; padding: 12px; font-size: 1.05rem; }
+.qr-card .qr { width: 78%; }
+.qr-card > b { font: 800 1.9rem/1 var(--font-head); color: var(--ink); }
+.qr-card p { font-size: var(--fs-sm); padding: 0 16px; }
+.qr-card small { padding: 0 16px; }
+.qr-card .logo { font-size: 1.2rem; margin-top: 4px; }
+.code-view { display: grid; grid-template-columns: minmax(0, 280px) minmax(0, 1fr); gap: var(--s5); align-items: start; }
+.code-view form { display: grid; gap: var(--s4); }
+.qr-print { display: none; }
+
+@media (max-width: 1020px) { .board.simple { grid-template-columns: 250px 290px 240px; } .board.simple .col-inprogress { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .board.simple { grid-template-columns: repeat(3, 80vw); }
+  .code-view { grid-template-columns: minmax(0, 1fr); }
+  .code-view .qr-card { max-width: 280px; justify-self: center; }
+  .table-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .board-tools .chips { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; padding: 2px; scrollbar-width: none; }
+  .board-tools .chip { flex: none; }
+}
+@media print {
+  .printable.qr-print { display: grid; width: 100%; grid-template-columns: repeat(3, 1fr); gap: 8mm; }
+  .qr-print .qr-card { break-inside: avoid; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  body:has(.qr-print) :is(.demo-bar, .sidebar, .work-head, .work-title, .grid-2) { display: none; }
+}
