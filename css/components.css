@@ -26,8 +26,11 @@ input[type=file] { max-width: 100%; }
 .demo-reset:hover { color: #fff; }
 
 /* ---- Logo ---- */
-.logo { display: inline-flex; align-items: center; font: 800 1.75rem/1 var(--font-head); letter-spacing: -.05em; color: var(--ink); }
-.logo svg { width: .57em; height: .57em; margin: .2em .04em 0; }
+/* The name in the header; the bitten ring alone where there is no room. */
+.logo { display: inline-flex; align-items: center; }
+.logo-word { height: 30px; width: auto; display: block; }
+.logo-mark { height: 32px; width: auto; display: none; }
+
 
 /* ---- Buttons ---- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 44px; padding: 9px 18px; border-radius: var(--r-sm); background: var(--accent); color: #fff; font-weight: 650; font-size: .92rem; line-height: 1.2; text-align: center; transition: background .15s; }

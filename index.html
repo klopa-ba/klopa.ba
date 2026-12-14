@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#2a1a1f">
   <title>Klopa</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23cf3a1f'/%3E%3Ccircle cx='16' cy='16' r='8' fill='%23fff'/%3E%3C/svg%3E">
+  <meta name="apple-mobile-web-app-title" content="Klopa">
+  <link rel="icon" type="image/svg+xml" href="img/icon.svg">
+  <link rel="apple-touch-icon" href="img/icon-180.png">
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/customer.css">
@@ -13,6 +15,8 @@
   <link rel="stylesheet" href="css/dinein.css">
   <link rel="stylesheet" href="css/reports.css">
   <link rel="stylesheet" href="css/shop.css">
+  <link rel="stylesheet" href="css/feed.css">
+  <link rel="stylesheet" href="css/marketing.css">
 </head>
 <body>
   <div id="app"></div>
@@ -31,9 +35,13 @@
   <script src="js/core/store.js"></script>
   <script src="js/core/qr.js"></script>
   <script src="js/core/domain.js"></script>
+  <script src="js/core/marketing.js"></script>
   <script src="js/core/ui.js"></script>
   <script src="js/core/map.js"></script>
+  <script src="js/core/feed.js"></script>
   <!-- 3. The three roles -->
+  <script src="js/customer/signin.js"></script>
+  <script src="js/customer/addresses.js"></script>
   <script src="js/customer/browse.js"></script>
   <script src="js/customer/ordering.js"></script>
   <script src="js/customer/dinein.js"></script>
@@ -45,11 +53,14 @@
   <script src="js/business/menu.js"></script>
   <script src="js/business/delivery.js"></script>
   <script src="js/business/offers.js"></script>
+  <script src="js/business/marketing.js"></script>
+  <script src="js/business/messages.js"></script>
   <script src="js/business/reports.js"></script>
   <script src="js/business/loyalty.js"></script>
   <script src="js/business/manage.js"></script>
   <script src="js/admin/dashboard.js"></script>
   <script src="js/admin/manage.js"></script>
+  <script src="js/admin/marketing.js"></script>
   <!-- 4. Router and start -->
   <script src="js/app.js"></script>
 </body>

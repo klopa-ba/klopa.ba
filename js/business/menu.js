@@ -49,23 +49,21 @@ Actions.itemOpen = d => {
 /** Name of a drawing = first dish that uses it. */
 const artLabel = a => L(Object.values(DISHES).find(x => x.art === a) || { name: a });
 Changes.itemArt = el => { itemPhoto = null; $('#item-preview').innerHTML = UI.thumb({ art: el.value }); };
-/** Shrinks the photo in the browser so it fits in localStorage. */
-Changes.itemPhoto = el => {
-  const file = el.files[0]; if (!file) return;
-  const img = new Image(), url = URL.createObjectURL(file);
-  img.onload = () => { const side = Math.min(img.width, img.height), c = document.createElement('canvas'); c.width = c.height = 320; c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 320, 320); itemPhoto = c.toDataURL('image/jpeg', .78); URL.revokeObjectURL(url); const p = $('#item-preview'); if (p) p.innerHTML = UI.thumb({ photo: itemPhoto }); };
-  img.onerror = () => { URL.revokeObjectURL(url); UI.toast(t('menu.badPhoto')); };
-  img.src = url;
-};
+Changes.itemPhoto = el => shrinkPhoto(el.files[0], 320, photo => { itemPhoto = photo; const p = $('#item-preview'); if (p) p.innerHTML = UI.thumb({ photo }); });
 Forms.item = (d, form) => {
   const v = myVenue(), price = parseMoney(d.price), all = new FormData(form);
   if (d.name.trim().length < 2) return formError(form, t('error.name')); if (!(price > 0 && price < 1000)) return formError(form, t('error.price'));
   const was = d.was.trim() ? parseMoney(d.was) : null, old = byId(v.items, form.dataset.id); if (was !== null && !(was > price)) return formError(form, t('error.was'));
+  const top = Guard.maxWas(old); if (was !== null && was > top) { if (old) Guard.log(v, 'price', 'dish', `${old.name}: ${km(was)} (${km(top)})`); return formError(form, old ? t('guard.was', { n: km(top) }) : t('guard.wasNew')); }
+  const stop = Guard.check(v, 'dish', [d.name, d.nameEn], true) || Guard.check(v, 'dish', [d.desc, d.descEn, d.highlight, d.highlightEn]); if (stop) return formError(form, stop);
   const parts = d.parts.split('\n').map(x => x.split('|').map(y => y.trim())).filter(x => x[0]).map(([name, nameEn = ''], n) => ({ id: old?.parts.find(p => p.name === name)?.id || newId('p') + n, name, nameEn }));
   const values = { name: d.name.trim(), nameEn: d.nameEn.trim(), desc: d.desc.trim(), descEn: d.descEn.trim(), cat: d.cat, price, art: d.art, photo: itemPhoto, allergens: all.getAll('allergens'), groups: all.getAll('groups'), available: Boolean(d.available), was, saleIn: d.saleIn, recommended: Boolean(d.recommended), labels: all.getAll('labels'), highlight: d.highlight.trim(), highlightEn: d.highlightEn.trim(), parts };
-  const i = byId(v.items, form.dataset.id); if (i) Object.assign(i, values); else v.items.push({ id: newId('i'), ...values });
-  Store.save(); UI.closeModal(); render(); UI.toast(t('common.saved'));
+  if (old && (was || price) > (old.was || old.price)) Object.assign(values, { raisedAt: Date.now(), raisedFrom: top }); // remembered, so a price rise cannot become a false discount
+  const before = Alerts.offers(v); if (old) Object.assign(old, values); else v.items.push({ id: newId('i'), ...values });
+  saved(Alerts.send(v, before));
 };
+/** After saving an offer: says how many customers with this venue as a favourite were told. */
+const saved = told => { Store.save(); UI.closeModal(); render(); UI.toast(told ? t('alert.sent', { n: plural(told, 'customers') }) : t('common.saved')); };
 Actions.itemDelete = d => UI.confirm(t('menu.deleteItem'), esc(L(byId(myVenue().items, d.id))), t('common.delete'), 'itemDeleteYes', { id: d.id }, 'danger');
 Actions.itemDeleteYes = d => { const v = myVenue(); v.items = v.items.filter(i => i.id !== d.id); Store.save(); UI.closeModal(); render(); UI.toast(t('common.deleted')); };
 

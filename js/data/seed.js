@@ -22,7 +22,7 @@ function buildOptionGroups() {
 /** Minutes a guest should wait at most. Delivery uses the time promised for the zone. */
 const newLimits = () => ({ dinein: 20, pickup: 20 });
 /** Someone without a profile, who orders at a table. Kept on this device only. */
-const newGuest = () => ({ guest: true, name: '', phone: '', city: '', address: '', addressNote: '', pos: null, favorites: [], orders: [], blocked: false });
+const newGuest = () => ({ guest: true, name: '', phone: '', city: '', address: '', addressNote: '', pos: null, addresses: [], favorites: [], orders: [], blocked: false });
 const newLoyalty = () => ({ active: false, earnIn: 'both', useIn: 'both', goal: 8, minSpend: 10, kind: 'amount', value: 10, dishId: null });
 /** Tables with their QR codes. Codes are fixed in the demo, so printed cards survive a reset. */
 function buildTables(v, areas) {
@@ -38,6 +38,7 @@ function buildVenue(v) {
     return { id, cat: d.cat, name: d.name, nameEn: d.nameEn, desc: d.desc, descEn: d.descEn, art: d.art, photo: null, price: price ? Number(price) : d.price, allergens: [...d.allergens], groups: [...d.groups], available: true,
       was: [offer.sale?.[id]].flat()[0] || null, saleIn: [offer.sale?.[id]].flat()[1] || 'both', recommended: picks.includes(id), labels: Object.keys(LABEL_SEED).filter(k => LABEL_SEED[k].split(',').includes(id)), highlight: offer.notes?.[id]?.[0] || '', highlightEn: offer.notes?.[id]?.[1] || '', parts: (PARTS[id] || []).map(([name, nameEn], i) => ({ id: 'p' + i, name, nameEn })) };
   });
+  const ad = AD_SEED[v.id] || {}, joined = v.status ? 2 : [200, 160, 45, 130][VENUE_SEED.indexOf(v) % 4]; // some venues are still in their free months
   const dine = DINE_SEED[v.id], loyalty = newLoyalty();
   if (dine?.loyalty) { const [goal, minSpend, kind, value, earnIn = 'venue', useIn = earnIn] = dine.loyalty; Object.assign(loyalty, { active: true, earnIn, useIn, goal, minSpend, kind }, kind === 'dish' ? { value: 0, dishId: value } : { value }); }
   const catIds = [...new Set(items.map(i => i.cat))], used = new Set(items.flatMap(i => i.groups));
@@ -50,8 +51,9 @@ function buildVenue(v) {
     hours: [v.hours[2], v.hours[0], v.hours[0], v.hours[0], v.hours[0], v.hours[0], v.hours[1]].map(span), // index = Date.getDay()
     holidays: [], pos, zones, area: CityMap.rings(pos, ZONE_KM.slice(0, v.zones.length)), notice: offer.notice?.[0] || '', noticeEn: offer.notice?.[1] || '', noticeIn: 'both', sounds: newSounds(),
     promos: (offer.codes || []).map(([code, kind, value, min, max, once, open, where = 'online'], i) => ({ id: 'd' + i, code, where, kind, value, min, max: max || null, once, open, until: addDays(startOfDay(), 21 + i * 20), limit: null, active: true })),
-    plan: { type: v.plan[0], value: v.plan[1] }, featuredUntil: v.featured ? addDays(startOfDay(), v.featured) : null,
-    ratingBase: { avg: v.rating[0], count: v.rating[1] }, joined: Date.now() - (v.status ? 2 : 200) * DAY,
+    plan: { type: 'subscription', value: 17 }, freeUntil: v.status ? null : Plans.freeUntil(Date.now() - joined * DAY, 3), adsBlocked: false, messagesLeft: ad.messages || 0,
+    ads: Object.fromEntries(AD_PLACES.map(k => [k, k === 'featured' ? v.featured : ad[k]]).filter(x => x[1]).map(([k, days]) => [k, addDays(startOfDay(), days)])),
+    ratingBase: { avg: v.rating[0], count: v.rating[1] }, joined: Date.now() - joined * DAY,
     categories: catIds.map(id => ({ id, name: MENU_CATEGORIES[id][0], nameEn: MENU_CATEGORIES[id][1] })),
     items, optionGroups: buildOptionGroups().filter(g => used.has(g.id)),
   };
@@ -66,6 +68,8 @@ function buildSeed() {
     baseNoShows: noShows, blocked: false, favorites: i ? [] : ['pizzeria-roma', 'kod-nane', 'kafe-panonika'], joined: now - (40 + i * 9) * DAY,
   }));
   Object.assign(customers[0], { address: 'Slavka Mičića 12', addressNote: 'Drugi sprat, zvono Hodžić', pos: [386, 240] });
+  customers.forEach((c, i) => { c.email = `${fold(c.name).replace(/ /g, '.')}@example.com`; c.login = i % 3 ? 'email' : 'google'; c.offers = i % 7 !== 5; c.muted = []; c.addressId = 'a1'; c.addresses = [{ id: 'a1', kind: 'home', city: c.city, address: c.address, note: c.addressNote, pos: c.pos }]; });
+  customers[0].addresses.push({ id: 'a2', kind: 'work', city: 'tuzla', address: 'Univerzitetska 8', note: 'Recepcija u prizemlju', pos: [296, 250] });
 
   const orders = []; let number = 1000;
   const reasons = ['busy', 'missing', 'closing'];
@@ -195,24 +199,41 @@ function buildSeed() {
     complain(2, 'cash', 'Dostavljač nije imao kusur iako sam to naveo.', 'progress', 2), complain(3, 'wrong', 'Dobio sam pogrešnu pizzu.', 'resolved', 6),
   ];
 
+  // Messages venues have already sent to their customers.
+  const messages = [
+    ['kafe-panonika', .12, 'all', 'Novi cheesecake je stigao', 'New cheesecake is here', 'Probajte ga uz kafu do kraja sedmice.', 'Try it with a coffee until the end of the week.'],
+    ['pizzeria-roma', 1.4, 'regular', 'Hvala što ste s nama', 'Thank you for staying with us', 'Večeras pečemo do ponoći. Naručite na vrijeme.', 'We bake until midnight tonight. Order in time.'],
+    ['pizzeria-roma', 11, 'all', 'Vikend je za pizzu', 'Weekends are for pizza', 'Porodična pizza za cijelo društvo, petak do nedjelje.', 'A family pizza for everyone, Friday to Sunday.'],
+  ].map(([id, days, who, title, titleEn, text, textEn], i) => { const at = now - days * DAY, to = Messages.audience(venues.find(v => v.id === id), who, { customers, orders }, at).map(c => c.id); return { id: 'm' + (i + 1), venueId: id, at, who, title, titleEn, text, textEn, code: '', to, read: to.filter(c => c !== 'c1' && rnd() < .65) }; });
+
   return {
-    version: 5, lang: 'bs', seededOn: today, nextNumber: number + 1, customerId: 'c1', guest: newGuest(), businessVenueId: 'pizzeria-roma', sound: true,
+    version: 9, lang: 'bs', seededOn: today, nextNumber: number + 1, customerId: 'c1', guest: newGuest(), businessVenueId: 'pizzeria-roma', sound: true,
     cities: CITY_SEED.map(([id, name]) => ({ id, name, active: true })),
     types: TYPE_SEED.map(([id, name, nameEn, art]) => ({ id, name, nameEn, art, one: TYPE_ONE[id][0], oneEn: TYPE_ONE[id][1] })),
     cuisines: CUISINE_SEED.map(([id, name, nameEn]) => ({ id, name, nameEn })),
-    venues, customers, orders, reviews, complaints,
+    venues, customers, orders, reviews, complaints, messages,
+    alerts: [{ id: 'a1', venueId: 'pizzeria-roma', kind: 'sale', items: ['capri', 'bolognese'], at: now - .6 * DAY, to: ['c1'] }, { id: 'a2', venueId: 'kod-nane', kind: 'delivery', items: [], at: now - 9 * DAY, to: ['c1'] }], // favourite venues with a new offer
+    abuse: [
+      { id: 'g1', venueId: 'vrbas-grill', kind: 'contact', where: 'notice', text: 'Naručite direktno na 065 555 120, jeftinije je.', times: 3, status: 'open', at: now - .3 * DAY },
+      { id: 'g2', venueId: 'pizza-talija', kind: 'price', where: 'dish', text: 'Margarita: 18,00 KM (11,00 KM)', times: 1, status: 'open', at: now - 1.6 * DAY },
+    ],
+    feedFrom: now - 90 * MIN, seen: { c1: now - DAY, 'b:pizzeria-roma': now - 10 * MIN, admin: now - DAY }, // when each bell was last opened
     banners: [
       { id: 'b1', title: 'Subota je za pizzu', titleEn: 'Saturday is for pizza', text: 'Pizzeria Roma peče do ponoći.', textEn: 'Pizzeria Roma bakes until midnight.', venueId: 'pizzeria-roma', color: '#f6c66a', art: 'pizza', active: true },
       { id: 'b2', title: 'Ručak kao kod nane', titleEn: 'Lunch like grandma makes', text: 'Dolma, klepe i begova čorba.', textEn: 'Dolma, klepe and bey\'s soup.', venueId: 'kod-nane', color: '#c5d6a4', art: 'dolma', active: true },
       { id: 'b3', title: 'Spremite sitno', titleEn: 'Have your change ready', text: 'Plaćate gotovinom, tek kad hrana stigne.', textEn: 'Pay in cash, only once the food arrives.', venueId: null, color: '#f3c2cf', art: 'wrap', active: true },
     ],
     promoRequests: [
-      { id: 'q1', venueId: 'vrbas-grill', days: 14, price: 49, status: 'pending', at: now - .4 * DAY }, { id: 'q2', venueId: 'pizza-talija', days: 7, price: 29, status: 'pending', at: now - 1.3 * DAY },
-      { id: 'q3', venueId: 'pizzeria-roma', days: 30, price: 89, status: 'approved', at: addDays(now, -12) }, { id: 'q4', venueId: 'burgeraj', days: 14, price: 49, status: 'approved', at: now - 2 * DAY }, { id: 'q5', venueId: 'kod-nane', days: 30, price: 89, status: 'approved', at: now - 5 * DAY },
-    ],
+      ['vrbas-grill', 'featured', 14, 49, .4, 'pending'], ['kod-mehe', 'delivery', 7, 19, .7, 'pending'],
+      ['pizzeria-roma', 'featured', 30, 89, 12], ['burgeraj', 'featured', 14, 49, 2], ['kod-nane', 'featured', 30, 89, 5], ['soni-han', 'featured', 14, 49, 5], ['neretvanski-tanjir', 'featured', 30, 89, 9], ['wok-kutija', 'featured', 7, 29, 1],
+      ['pizzeria-roma', 'delivery', 30, 59, 14], ['soni-han', 'delivery', 14, 35, 3], ['brzi-griz', 'delivery', 7, 19, 2], ['kod-nane', 'delivery', 30, 59, 7], ['burgeraj', 'delivery', 14, 35, 1], ['neretvanski-tanjir', 'delivery', 30, 59, 11], ['wok-kutija', 'delivery', 14, 35, 7],
+      ['pizzeria-roma', 'deals', 14, 35, 5], ['soni-han', 'deals', 30, 59, 5], ['brzi-griz', 'deals', 14, 35, 2], ['kod-nane', 'deals', 14, 35, 6], ['burgeraj', 'deals', 14, 35, 1], ['wok-kutija', 'deals', 30, 59, 10],
+      ['pizzeria-roma', 'messages', 0, 80, 12, 'approved', 25], ['kafe-panonika', 'messages', 0, 22.5, 10, 'approved', 5], ['pizza-talija', 'featured', 7, 29, 8, 'rejected'],
+    ].map(([venueId, kind, days, price, ago, status = 'approved', count], i) => ({ id: 'q' + (i + 1), venueId, kind, days, price, status, at: now - ago * DAY, ...(status === 'pending' ? {} : { answeredAt: now - ago * DAY }), ...(count ? { count } : {}) })),
     closings: {}, cards, table: null,
     calls: [{ id: 'w1', venueId: 'pizzeria-roma', tableId: 't9', kind: 'bill', at: now - 2 * MIN }], // guests asking for a waiter or the bill
-    cart: { venueId: null, type: 'delivery', pos: null, code: '', lines: [] },
-    settings: { commission: 12, subscription: 59, dineCommission: 0, radius: 8, lateMinutes: 20, noShowLimit: 3, reviewVenues: true, english: true, demoClock: true, promo: [[7, 29], [14, 49], [30, 89]] },
+    cart: { venueId: null, type: 'delivery', code: '', lines: [] },
+    settings: { freeMonths: 3, subscription: 17, commission: 12, dineCommission: 0, radius: 8, lateMinutes: 20, noShowLimit: 3, reviewVenues: true, english: true, demoClock: true, alertDays: 7,
+      ads: { days: [7, 14, 30], featured: [29, 49, 89], delivery: [19, 35, 59], deals: [19, 35, 59] }, messagePrices: [[1, 5], [5, 4.5], [10, 4], [25, 3.2], [50, 2.6], [100, 2]].map(([from, price]) => ({ from, price })) },
   };
 }

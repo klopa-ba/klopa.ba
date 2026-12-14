@@ -12,7 +12,7 @@ const lastPage = {}; // where each role was left, so switching roles returns to 
 Actions.role = d => { const [page, param] = lastPage[d.to] || ['home']; go(d.to, page, param); };
 Actions.lang = d => { state.lang = d.to; Store.save(); render(); };
 Actions.resetAsk = () => UI.confirm(t('demo.resetTitle'), t('demo.resetText'), t('demo.reset'), 'resetYes', {}, 'danger');
-Actions.resetYes = () => { Store.reset(); checkout = null; cashDay = null; Object.assign(Browse, { q: '', city: '', type: '', cuisine: '', open: false, service: '', rating: '', sort: 'top' }); venueQuery = ''; Entry.clear(); OrderHistory.clear(); Board.filter = ''; Board.reset(); Object.keys(lastPage).forEach(k => delete lastPage[k]); UI.closeModal(); go('customer', 'home'); UI.toast(t('demo.resetDone')); };
+Actions.resetYes = () => { Store.reset(); checkout = null; cashDay = null; Object.assign(Browse, { q: '', city: '', type: '', cuisine: '', open: false, service: '', rating: '', sort: 'top' }); venueQuery = ''; messageDraft = null; Feed.last = null; Entry.clear(); OrderHistory.clear(); Board.filter = ''; Board.reset(); Object.keys(lastPage).forEach(k => delete lastPage[k]); UI.closeModal(); go('customer', 'home'); UI.toast(t('demo.resetDone')); };
 
 /* ---------------- Router: #role/page/param ---------------- */
 function go(role, page = 'home', param = '') {
@@ -76,7 +76,7 @@ let waitingRender = false;
 function syncTabs() {
   if (Store.pull()) waitingRender = true;
   if (!waitingRender) return;
-  if (Route.role === 'business') Board.announce();
+  if (Route.role === 'business') Board.announce(); else Feed.announce();
   if (!isTyping()) { waitingRender = false; render(); }
 }
 window.addEventListener('storage', syncTabs);
@@ -92,3 +92,4 @@ setInterval(() => {
 
 Store.load();
 route();
+if (Route.role !== 'business') Feed.announce(); // remembers the newest entry, so only later ones are announced

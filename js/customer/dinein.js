@@ -19,7 +19,7 @@ function enterTable(venueId, code) {
 Actions.scanTable = d => enterTable(d.venue, d.code);
 Actions.leaveTable = () => { Tables.leave(); Store.save(); render(); UI.toast(t('table.left')); };
 
-/* ---------------- Table strip on the venue, cart and checkout pages ---------------- */
+/* ---------------- Table strip on the venue and cart pages ---------------- */
 function tableBar(v, table) {
   const calls = Tables.calls(v, table), asked = kind => calls.some(c => c.kind === kind), info = Tables.info(v, table);
   const call = (kind, ic) => UI.btn(t(asked(kind) ? 'table.called' : 'table.call.' + kind), 'callTable', { venue: v.id, table: table.id, kind, ic, cls: 'light small', attrs: asked(kind) ? 'disabled' : '' });
@@ -27,21 +27,17 @@ function tableBar(v, table) {
 }
 Actions.callTable = d => { const v = Venues.get(d.venue), table = Tables.get(v, d.table); if (!table) return; Tables.call(v, table, d.kind); Store.save(); render(); UI.toast(t('table.sent.' + d.kind)); };
 
-/* ---------------- Checkout at the table: no address, no phone, pay the waiter at the end ---------------- */
-function tableCheckout(v, table) {
-  const c = checkoutDraft(), x = Cart.totals(), open = Venues.isOpen(v), blocked = !v.accepting ? t('venue.pausedNotice') : !open ? t('table.closed') : '';
-  return `<div class="page"><a class="back" href="#customer/cart">${icon('back')}${t('nav.cart')}</a><h1 class="page-title">${t('table.checkout', { n: esc(table.name) })}</h1>${blocked ? `<p class="notice red" style="margin-bottom:16px">${blocked}</p>` : ''}
-    <form class="two-col" data-form="placeTable" novalidate><div class="stack">${tableBar(v, table)}
-      <section class="panel stack">${guestNote()}${UI.field(t('table.name'), 'name', c.name, { hint: t('table.nameHint'), attrs: 'data-input="checkout" autocomplete="name"' })}${UI.area(t('table.note'), 'note', c.note, { attrs: `data-input="checkout" maxlength="200" placeholder="${t('table.notePh')}"` })}</section>
-      <div class="cash-box">${icon('cash')}<div><strong>${t('table.payTitle')}</strong><p class="sm">${t('table.payText')}</p></div></div>${Loyalty.shows(v, 'dinein') ? stampCard(v) : ''}</div>
-    <aside class="stack">${cartReceipt()}${codeBox(v, x)}${UI.error()}<button class="btn block" type="submit" ${blocked ? 'disabled' : ''}>${t('table.place')}</button><small style="text-align:center">${t('checkout.legal')}</small></aside></form></div>`;
+/* ---------------- Ordering at the table: straight from the cart, no checkout page ---------------- */
+function tableSend(v) {
+  const blocked = !v.accepting ? t('venue.pausedNotice') : !Venues.isOpen(v) ? t('table.closed') : '';
+  return `${blocked ? `<p class="notice red">${blocked}</p>` : ''}${UI.btn(t('table.place'), 'placeTable', { cls: 'block', attrs: blocked ? 'disabled' : '' })}`;
 }
-Forms.placeTable = (d, form) => {
-  const v = Cart.venue, table = v && Tables.session(v.id), x = Cart.totals(), me = Customers.me();
-  if (!table || !v.accepting || !Venues.isOpen(v)) { render(); return; }
-  if (d.name.trim().length < 2) return formError(form, t('error.name')); if (x.promoError) return formError(form, t(x.promoError, { n: km(Promos.find(v, state.cart.code)?.min || 0) }));
-  const o = Orders.add({ venueId: v.id, customerId: me.id || null, source: me.id ? 'app' : 'guest', name: d.name.trim(), phone: me.phone, type: 'dinein', tableId: table.id, table: table.name, note: d.note.trim(), items: cartItems(), promo: x.promo?.code || null, promoCut: x.promoCut, subtotal: x.subtotal, total: x.total });
-  rememberGuest(o); Cart.clear(); checkout = null; Store.save(); go('customer', 'order', o.id); UI.toast(t('checkout.done'));
+Actions.placeTable = () => {
+  const v = Cart.venue, table = v && Tables.session(v.id), me = Customers.me();
+  if (!table || !Cart.count() || !v.accepting || !Venues.isOpen(v)) { render(); return; }
+  const x = Cart.totals(); if (x.promoError) { UI.toast(t(x.promoError, { n: km(Promos.find(v, state.cart.code)?.min || 0) })); return; }
+  const o = Orders.add({ venueId: v.id, customerId: me.id || null, source: me.id ? 'app' : 'guest', name: me.name, phone: me.phone, type: 'dinein', tableId: table.id, table: table.name, items: cartItems(), promo: x.promo?.code || null, promoCut: x.promoCut, subtotal: x.subtotal, total: x.total });
+  rememberGuest(o); Cart.clear(); checkout = null; Store.save(); go('customer', 'order', o.id); UI.toast(t('table.ordered'));
 };
 
 /** Payment box on the tracking page of an order at the table. */
@@ -58,7 +54,7 @@ function tableBill(o, v) {
 const loyaltyRule = v => `${t('loy.rule.' + v.loyalty.earnIn, { n: km(v.loyalty.minSpend) })}${v.loyalty.useIn === v.loyalty.earnIn ? '' : ' ' + t('loy.useRule.' + v.loyalty.useIn)}`;
 /** `sample` draws a preview for the business, with that many stamps. */
 function stampCard(v, sample = null) {
-  if (sample === null && Customers.isGuest()) return `<section class="stamp-card" style="--card:${esc(v.color)}"><div class="row">${icon('gift')}<strong>${t('loy.guestTitle', { n: plural(v.loyalty.goal, 'stamps') })} ${Loyalty.rewardText(v)}</strong></div><p class="sm">${t('loy.guestText')} <button type="button" class="link" data-act="signUpOpen">${t('guest.signUp')}</button></p><small>${loyaltyRule(v)}</small></section>`;
+  if (sample === null && Customers.isGuest()) return `<section class="stamp-card" style="--card:${esc(v.color)}"><div class="row">${icon('gift')}<strong>${t('loy.guestTitle', { n: plural(v.loyalty.goal, 'stamps') })} ${Loyalty.rewardText(v)}</strong></div><p class="sm">${t('loy.guestText')} <button type="button" class="link" data-act="signInOpen">${t('guest.signUp')}</button></p><small>${loyaltyRule(v)}</small></section>`;
   const goal = v.loyalty.goal, n = sample ?? Loyalty.stamps(v, state.customerId), ready = n >= goal, shown = Math.min(n, goal);
   return `<section class="stamp-card ${ready ? 'ready' : ''}" style="--card:${esc(v.color)}"><div class="row between"><strong>${esc(v.name)}</strong><span class="sm">${t('loy.count', { a: shown, b: goal })}</span></div>
     <div class="stamps" role="img" aria-label="${t('loy.count', { a: shown, b: goal })}">${Array.from({ length: goal }, (_, i) => `<i class="${i < shown ? 'on' : ''} ${i === goal - 1 ? 'last' : ''}">${i === goal - 1 ? icon('gift') : i < shown ? icon('check') : ''}</i>`).join('')}</div>

@@ -92,7 +92,8 @@
 .qr-card > b { font: 800 1.9rem/1 var(--font-head); color: var(--ink); }
 .qr-card p { font-size: var(--fs-sm); padding: 0 16px; }
 .qr-card small { padding: 0 16px; }
-.qr-card .logo { font-size: 1.2rem; margin-top: 4px; }
+.qr-card .logo { margin-top: 4px; }
+.qr-card .logo-word { height: 20px; }
 .code-view { display: grid; grid-template-columns: minmax(0, 280px) minmax(0, 1fr); gap: var(--s5); align-items: start; }
 .code-view form { display: grid; gap: var(--s4); }
 .qr-print { display: none; }

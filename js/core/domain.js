@@ -21,7 +21,7 @@ const Sale = {
 };
 /** What a guest can win in a loyalty programme. */
 const REWARD_KINDS = ['amount', 'percent', 'dish'];
-const COMPLAINT_SUBJECTS = ['missing', 'late', 'wrong', 'cash', 'quality'];
+const COMPLAINT_SUBJECTS = ['missing', 'late', 'wrong', 'cash', 'quality', 'outside'];
 
 const sum = (list, fn) => round2(list.reduce((s, x) => s + fn(x), 0));
 const byId = (list, id) => list.find(x => x.id === id);
@@ -34,7 +34,7 @@ const Venues = {
   active: () => state.venues.filter(v => v.status === 'active' && byId(state.cities, v.city)?.active),
   cityName: v => byId(state.cities, v.city)?.name || '',
   typeName: v => { const x = byId(state.types, v.type); return x?.one ? L(x, 'one') : L(x); },
-  isFeatured: v => v.status === 'active' && v.featuredUntil > Date.now(),
+  isFeatured: v => Marketing.on(v, 'featured'),
 
   rating(v) {
     const fresh = state.reviews.filter(r => r.venueId === v.id && !r.seeded), count = v.ratingBase.count + fresh.length;
@@ -86,30 +86,46 @@ const Customers = {
   owns: o => state.customerId ? o.customerId === state.customerId : state.guest.orders.includes(o.id),
   mine: () => state.orders.filter(o => Customers.owns(o)),
   byPhone: phone => state.customers.find(c => digitsOf(c.phone) === digitsOf(phone)),
+  byEmail: email => state.customers.find(c => c.email === String(email).trim().toLowerCase()),
   /** A blocked person cannot order without a profile under the same number either. */
   isBlocked: phone => Boolean(Customers.me().blocked || phone && Customers.byPhone(phone)?.blocked),
   signIn(c) {
     for (const id of state.guest.orders) { const o = Orders.get(id); if (o) o.customerId = c.id; } // orders made just before signing in move to the profile
     state.customerId = c.id; state.guest = newGuest();
   },
-  signUp(d) { const c = { id: newId('c'), name: d.name, city: d.city, phone: d.phone, address: '', addressNote: '', pos: null, baseNoShows: 0, blocked: false, favorites: [...state.guest.favorites], joined: Date.now() }; state.customers.push(c); this.signIn(c); return c; },
-  signOut() { state.customerId = null; state.guest = newGuest(); state.cart.pos = null; },
+  /** `login` = 'google' or 'email'. The city follows from the first address. */
+  signUp(d) { const c = { id: newId('c'), name: d.name, phone: d.phone, email: d.email, login: d.login, city: this.me().city || Cart.venue?.city || state.cities.find(x => x.active).id, address: '', addressNote: '', pos: null, addresses: [], offers: d.offers, muted: [], photo: null, baseNoShows: 0, blocked: false, favorites: [...state.guest.favorites], joined: Date.now() }; state.customers.push(c); this.signIn(c); return c; },
+  signOut() { state.customerId = null; state.guest = newGuest(); },
   noShows: c => c.baseNoShows + state.orders.filter(o => o.customerId === c.id && o.status === 'noshow').length,
   isRisky: c => Customers.noShows(c) >= state.settings.noShowLimit,
+};
+
+/* ---------------- Saved addresses: entered once with a pin on the map, then only chosen ---------------- */
+const ADDRESS_KINDS = ['home', 'work', 'other'];
+const Addresses = {
+  /** The address to use in a city: the last one chosen, or the first saved there. */
+  current(c, city) { const list = this.inCity(c, city); return byId(list, c.addressId) || list[0] || null; },
+  inCity: (c, city) => c.addresses.filter(a => a.city === city),
+  title: a => a.kind === 'other' && a.label ? a.label : t('addr.' + a.kind),
+  /** Makes an address the current one. The rest of the app reads it straight from the customer. */
+  use(c, id) { const a = byId(c.addresses, id); if (a) Object.assign(c, { addressId: a.id, city: a.city, address: a.address, addressNote: a.note, pos: a.pos }); },
+  save(c, values, id) { let a = byId(c.addresses, id); if (a) Object.assign(a, values); else c.addresses.push(a = { id: newId('a'), ...values }); this.use(c, a.id); },
+  remove(c, id) { c.addresses = c.addresses.filter(a => a.id !== id); if (c.addressId !== id) return; if (c.addresses.length) this.use(c, c.addresses[0].id); else Object.assign(c, { addressId: null, address: '', addressNote: '', pos: null }); },
 };
 
 /* ---------------- Cart: one venue at a time ---------------- */
 const Cart = {
   get venue() { return state.cart.venueId ? Venues.get(state.cart.venueId) : null; },
   count: () => state.cart.lines.reduce((s, l) => s + l.qty, 0),
-  clear() { state.cart = { venueId: null, type: 'delivery', pos: null, code: '', lines: [] }; },
+  clear() { state.cart = { venueId: null, type: 'delivery', code: '', lines: [] }; },
 
   /** Services this guest can use now. A guest who scanned a table code always orders to that table. */
   services: v => Tables.session(v.id) ? ['dinein'] : ['delivery', 'pickup'].filter(s => s === 'delivery' ? Venues.delivers(v) : v[s]),
   /** Opens an empty cart for a venue with a service it actually offers. */
-  start(venue) { state.cart = { venueId: venue.id, type: this.services(venue)[0] || 'pickup', pos: null, code: '', lines: [] }; },
-  /** Where to deliver: the pin placed for this order, or the saved home address in the same city. */
-  get pos() { const me = Customers.me(); return state.cart.pos || (this.venue && me.city === this.venue.city ? me.pos : null) || null; },
+  start(venue) { state.cart = { venueId: venue.id, type: this.services(venue)[0] || 'pickup', code: '', lines: [] }; },
+  /** Where to deliver: the customer's saved address in the venue's city. */
+  get address() { return this.venue ? Addresses.current(Customers.me(), this.venue.city) : null; },
+  get pos() { return this.address?.pos || null; },
   add(venue, line) { if (state.cart.venueId !== venue.id) this.start(venue); this.put(state.cart.lines, line); },
   /** Adds a line, or raises the quantity when the same dish with the same wishes is already there. */
   put(lines, { itemId, qty, choices = {}, without = [], note = '' }, at = lines.length) {
@@ -183,7 +199,7 @@ const Orders = {
   reviewed: o => state.reviews.some(r => r.orderId === o.id),
 
   /** Orders at the table have their own commission, set in Admin. Orders typed in by staff did not come through Klopa: no commission. */
-  planFor: (v, type, source) => source === 'staff' && v.plan.type === 'commission' ? { type: 'commission', value: 0 } : type === 'dinein' && v.plan.type === 'commission' ? { type: 'commission', value: state.settings.dineCommission } : { ...v.plan },
+  planFor: (v, type, source) => Plans.isFree(v) && v.plan.type === 'commission' ? { type: 'commission', value: 0 } : source === 'staff' && v.plan.type === 'commission' ? { type: 'commission', value: 0 } : type === 'dinein' && v.plan.type === 'commission' ? { type: 'commission', value: state.settings.dineCommission } : { ...v.plan },
   add(data) {
     const v = Venues.get(data.venueId);
     const o = { id: 'K-' + state.nextNumber++, source: 'app', zone: null, zoneMins: 0, pos: null, address: null, addressNote: '', note: '', changeFrom: null, scheduled: null, reason: null, fee: 0, discount: 0, promo: null, promoCut: 0, tableId: null, table: null, paidAt: null, ...data, prep: v.prep, plan: this.planFor(v, data.type, data.source), createdAt: Date.now(), status: 'new', history: [{ s: 'new', at: Date.now() }] };
@@ -349,6 +365,4 @@ const Stats = {
     for (const o of this.completed(list)) for (const i of o.items) { const x = map.get(i.itemId) || { name: i.name, nameEn: i.nameEn, qty: 0, value: 0 }; x.qty += i.qty; x.value = round2(x.value + i.qty * i.unit); map.set(i.itemId, x); }
     return [...map.values()].sort((a, b) => b.qty - a.qty).slice(0, n);
   },
-  /** Monthly subscription income of all active venues. */
-  subscriptions: () => sum(state.venues.filter(v => v.status === 'active' && v.plan.type === 'subscription'), v => v.plan.value),
 };

@@ -53,41 +53,26 @@ Pages.customer.favorites = () => {
   const list = Venues.active().filter(v => Customers.me().favorites.includes(v.id));
   return `<div class="page"><h1 class="page-title">${t('nav.favorites')}</h1>${list.length ? `<div class="venue-grid">${list.map(v => venueCard(v)).join('')}</div>` : UI.empty(t('fav.noneTitle'), t('fav.noneText'), `<a class="btn" href="#customer/home">${t('cart.browse')}</a>`, 'cake')}</div>`;
 };
-let homePin = null; // pin on the profile map that is not saved yet
-const homeMap = (city, pos) => `<div class="map-box" id="home-map">${CityMap.svg(city, { pin: pos, attrs: pinAttrs('home', pos), label: t('map.pinLabel'), id: 'map-home' })}</div>`;
-MapPins.home = p => { homePin = p; const focus = document.activeElement?.id === 'map-home'; $('#home-map').outerHTML = homeMap($('#f-city').value, p); if (focus) $('#map-home').focus(); };
-Changes.homeCity = el => { homePin = null; $('#home-map').outerHTML = homeMap(el.value, null); };
 Pages.customer.profile = () => {
   const me = Customers.me(), done = Stats.completed(Customers.mine());
-  if (Customers.isGuest()) return `<div class="page narrow"><h1 class="page-title">${t('guest.signIn')}</h1><div class="stack"><section class="panel stack"><div><h2>${t('guest.title')}</h2><p class="muted">${t('guest.text')}</p></div><div class="row wrap">${UI.btn(t('guest.signIn'), 'signInOpen')}${UI.btn(t('guest.signUp'), 'signUpOpen', { cls: 'light' })}</div></section>
+  if (Customers.isGuest()) return `<div class="page narrow"><h1 class="page-title">${t('guest.signIn')}</h1><div class="stack"><section class="panel stack"><div><h2>${t('guest.title')}</h2><p class="muted">${t('guest.text')}</p></div>${loginBox()}</section>
     ${state.guest.orders.length ? `<a class="notice row between" href="#customer/orders"><span>${t('guest.orders', { n: plural(state.guest.orders.length, 'orders') })}</span><span class="link">${t('nav.orders')}</span></a>` : ''}<section class="panel"><h2>${t('guest.why')}</h2><ul class="ticks">${[0, 1, 2, 3].map(n => `<li>${icon('check')}${t('guest.why' + n)}</li>`).join('')}</ul></section></div></div>`;
-  homePin = me.pos;
-  return `<div class="page narrow"><h1 class="page-title">${t('nav.profile')}</h1>${me.blocked ? `<p class="notice red" style="margin-bottom:16px">${t('checkout.blocked')}</p>` : ''}<div class="kpis">${UI.kpi(t('profile.orders'), done.length)}${UI.kpi(t('profile.spent'), km(sum(done, o => o.total)))}${UI.kpi(t('profile.reviews'), state.reviews.filter(r => r.customerId === me.id && !r.seeded).length)}</div>
-    ${myCards()}<form class="panel stack" data-form="profile"><h2>${t('profile.details')}</h2><div class="field-row">${UI.field(t('common.name'), 'name', me.name, { attrs: 'autocomplete="name"' })}${UI.field(t('common.phone'), 'phone', me.phone, { type: 'tel', attrs: 'autocomplete="tel"' })}</div><div class="field-row">${UI.select(t('common.city'), 'city', state.cities.map(c => [c.id, c.name]), me.city, 'data-change="homeCity"')}${UI.field(t('common.address'), 'address', me.address, { attrs: 'autocomplete="street-address"' })}</div>${UI.field(t('checkout.addressNote'), 'addressNote', me.addressNote)}
-      <div><p class="label">${t('map.home')}</p><p class="sm muted">${t('map.homeHint')}</p></div>${homeMap(me.city, me.pos)}${UI.error()}<div class="row between wrap">${UI.submit(t('common.save'))}${UI.btn(t('guest.signOut'), 'signOut', { cls: 'light' })}</div></form></div>`;
+  return `<div class="page narrow"><h1 class="page-title">${t('nav.profile')}</h1>${me.blocked ? `<p class="notice red" style="margin-bottom:16px">${t('checkout.blocked')}</p>` : ''}<div class="kpis">${UI.kpi(t('profile.orders'), done.length)}${UI.kpi(t('profile.reviews'), state.reviews.filter(r => r.customerId === me.id && !r.seeded).length)}</div>
+    <div class="stack">${myAddresses(me)}<form class="panel stack" data-form="profile"><h2>${t('profile.details')}</h2><div class="row wrap">${avatar(me, 'big on')}<div class="stack tight grow"><label class="label" for="f-photo">${t('account.photo')}</label><input id="f-photo" type="file" accept="image/*" data-change="mePhoto">${me.photo ? `<div><button type="button" class="link" data-act="mePhotoOff">${t('account.photoOff')}</button></div>` : ''}</div></div><div class="field-row">${UI.field(t('common.name'), 'name', me.name, { attrs: 'autocomplete="name"' })}${UI.field(t('common.phone'), 'phone', me.phone, { type: 'tel', attrs: 'autocomplete="tel"' })}</div><p class="sm muted">${t('login.as.' + me.login, { n: `<strong>${esc(me.email)}</strong>` })}</p><div>${UI.toggle(t('msg.optIn'), 'meOffers', me.offers)}<p class="sm muted">${t('msg.optInHint')}</p></div>${UI.error()}<div class="row between wrap">${UI.submit(t('common.save'))}${UI.btn(t('guest.signOut'), 'signOut', { cls: 'light' })}</div></form>${myCards()}</div></div>`;
 };
+Changes.mePhoto = el => shrinkPhoto(el.files[0], 160, photo => { Customers.me().photo = photo; Store.save(); render(); UI.toast(t('common.saved')); });
+Actions.mePhotoOff = () => { Customers.me().photo = null; Store.save(); render(); };
+Changes.meOffers = el => { Customers.me().offers = el.checked; Store.save(); render(); UI.toast(t(el.checked ? 'msg.offersOn' : 'msg.offersOff')); };
 Forms.profile = (d, form) => {
   if (d.name.trim().length < 2) return formError(form, t('error.name')); if (!phoneOk(d.phone)) return formError(form, t('error.phone'));
-  Object.assign(Customers.me(), { name: d.name.trim(), phone: d.phone.trim(), city: d.city, address: d.address.trim(), addressNote: d.addressNote.trim(), pos: homePin });
-  checkout = null; state.cart.pos = null; Store.save(); render(); UI.toast(t('common.saved'));
-};
-
-/* ---------------- With or without a profile ---------------- */
-Actions.signOut = () => { Customers.signOut(); checkout = null; Store.save(); go('customer', 'home'); UI.toast(t('guest.out')); };
-Actions.signInOpen = () => UI.modal(t('guest.signIn'), `<form data-form="signIn" novalidate>${UI.field(t('common.phone'), 'phone', state.customers[0].phone, { type: 'tel', hint: t('guest.demoPhone'), attrs: 'autocomplete="tel"' })}${UI.error()}<div class="modal-foot">${UI.btn(t('guest.signUp'), 'signUpOpen', { cls: 'light' })}${UI.submit(t('guest.signIn'))}</div></form>`);
-Forms.signIn = (d, form) => {
-  if (!phoneOk(d.phone)) return formError(form, t('error.phone')); const c = Customers.byPhone(d.phone); if (!c) return formError(form, t('error.noProfile'));
-  Customers.signIn(c); checkout = null; Store.save(); UI.closeModal(); render(); UI.toast(t('guest.welcome', { n: c.name.split(' ')[0] }));
-};
-Actions.signUpOpen = () => { const g = state.guest, draft = checkout || {}; UI.modal(t('guest.signUp'), `<form data-form="signUp" novalidate><div class="field-row">${UI.field(t('common.name'), 'name', g.name || draft.name || '', { attrs: 'autocomplete="name"' })}${UI.field(t('common.phone'), 'phone', g.phone || draft.phone || '', { type: 'tel', attrs: 'autocomplete="tel"' })}</div>${UI.select(t('common.city'), 'city', state.cities.filter(c => c.active).map(c => [c.id, c.name]), g.city || Cart.venue?.city)}<p class="sm muted">${t('guest.movedHint')}</p>${UI.error()}<div class="modal-foot">${UI.btn(t('guest.haveProfile'), 'signInOpen', { cls: 'light' })}${UI.submit(t('guest.signUp'))}</div></form>`); };
-Forms.signUp = (d, form) => {
-  if (d.name.trim().length < 2) return formError(form, t('error.name')); if (!phoneOk(d.phone)) return formError(form, t('error.phone')); if (Customers.byPhone(d.phone)) return formError(form, t('error.phoneTaken'));
-  const c = Customers.signUp({ name: d.name.trim(), phone: d.phone.trim(), city: d.city }); checkout = null; Store.save(); UI.closeModal(); render(); UI.toast(t('guest.welcome', { n: c.name.split(' ')[0] }));
+  const me = Customers.me(), taken = Customers.byPhone(d.phone); if (taken && taken !== me) return formError(form, t('error.phoneTaken'));
+  Object.assign(me, { name: d.name.trim(), phone: d.phone.trim() }); Store.save(); render(); UI.toast(t('common.saved'));
 };
 
 /* ---------------- Register a venue (lands in Admin as "pending") ---------------- */
-Pages.customer.partner = () => `<div class="page narrow"><header class="page-title"><h1>${t('partner.title')}</h1><p class="muted">${t('partner.sub', { c: state.settings.commission, s: km(state.settings.subscription) })}</p></header>
-  <form class="panel stack" data-form="partner"><div class="field-row">${UI.field(t('partner.venue'), 'name')}${UI.field(t('partner.owner'), 'owner')}</div><div class="field-row">${UI.select(t('common.city'), 'city', state.cities.filter(c => c.active).map(c => [c.id, c.name]))}${UI.select(t('venue.type'), 'type', state.types.map(x => [x.id, L(x)]))}</div><div class="field-row">${UI.field(t('common.address'), 'address')}${UI.field(t('common.phone'), 'phone', '', { type: 'tel' })}</div>${UI.area(t('partner.desc'), 'desc', '', { attrs: 'maxlength="160"' })}${UI.select(t('partner.plan'), 'plan', [['commission', t('plan.commissionN', { n: state.settings.commission })], ['subscription', t('plan.subscriptionN', { n: km(state.settings.subscription) })]])}${UI.error()}<div>${UI.submit(t('partner.send'))}</div></form></div>`;
+const planOffer = () => t('partner.sub', { m: state.settings.freeMonths, s: km(state.settings.subscription) });
+Pages.customer.partner = () => `<div class="page narrow"><header class="page-title"><h1>${t('partner.title')}</h1><p class="muted">${planOffer()}</p></header>
+  <form class="panel stack" data-form="partner"><div class="field-row">${UI.field(t('partner.venue'), 'name')}${UI.field(t('partner.owner'), 'owner')}</div><div class="field-row">${UI.select(t('common.city'), 'city', state.cities.filter(c => c.active).map(c => [c.id, c.name]))}${UI.select(t('venue.type'), 'type', state.types.map(x => [x.id, L(x)]))}</div><div class="field-row">${UI.field(t('common.address'), 'address')}${UI.field(t('common.phone'), 'phone', '', { type: 'tel' })}</div>${UI.area(t('partner.desc'), 'desc', '', { attrs: 'maxlength="160"' })}${UI.error()}<div>${UI.submit(t('partner.send'))}</div></form></div>`;
 Forms.partner = (d, form) => {
   if (d.name.trim().length < 2 || d.owner.trim().length < 2) return formError(form, t('error.name')); if (d.address.trim().length < 4) return formError(form, t('error.address')); if (!phoneOk(d.phone)) return formError(form, t('error.phone'));
   const v = Admin.newVenue(d); state.venues.push(v); Store.save();

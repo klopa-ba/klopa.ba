@@ -110,6 +110,24 @@ s { color: var(--muted); font-weight: 500; font-size: .88em; }
 .ticket li b { color: var(--ink); }
 .ticket li small { display: block; margin-top: 3px; }
 
+/* ---- Sign-in and saved addresses ---- */
+.login-box { max-width: 420px; }
+.login-box .or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: var(--fs-sm); }
+.login-box .or::before, .login-box .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.g-mark { width: 26px; height: 26px; border-radius: 50%; background: var(--sky-soft); color: var(--sky-ink); display: inline-grid; place-items: center; font-size: .9rem; flex: none; }
+.account-row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-sm); margin-top: var(--s2); }
+.account-row:hover { background: var(--accent-soft); }
+.account-row > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.account-row .g-mark { width: 36px; height: 36px; }
+.radio-card > .icon, .list-line > .icon { width: 20px; height: 20px; flex: none; color: var(--accent); }
+.address-kinds { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--s2); }
+.address-kinds .chip { position: relative; display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+.address-kinds .chip .icon { width: 17px; height: 17px; }
+.address-kinds .chip input { position: absolute; opacity: 0; }
+.address-kinds .chip:has(input:checked) { background: var(--ink); border-color: var(--ink); color: #fff; }
+.address-kinds .chip:has(input:focus-visible) { outline: 3px solid var(--mustard); outline-offset: 2px; }
+form:has(input[name="kind"][value="other"]:not(:checked)) .label-box { display: none; }
+
 /* ---- Where promotions work ---- */
 .pill.place.online { background: #fbe5df; color: #9c2712; }
 .pill.place.venue { background: #dfecf7; color: #1b5483; }

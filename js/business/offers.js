@@ -1,5 +1,5 @@
 'use strict';
-/* Business: own offers (codes, free delivery, recommended dishes, message) and the paid place on the home page. */
+/* Business: own offers (codes, free delivery, recommended dishes, message). They show on the venue's own page. */
 
 const promoStatusTone = { on: 'green', off: '', ended: '', used: 'amber' };
 let offerPlace = ''; // '' = all, or one of PLACES
@@ -14,7 +14,7 @@ function offersOwn(v) {
   const panels = [
     fits('online') && `<section class="panel"><div class="panel-head"><h2>${t('free.title')}</h2>${placePill('online')}</div>${free.length ? free.map(z => `<div class="list-line"><i class="zone-key z${z.n}">${z.n}</i><span class="grow">${t('zone.n', { n: z.n })}</span><strong>${t('free.from', { n: km(z.free) })}</strong></div>`).join('') : `<p class="muted sm">${t('free.none')}</p>`}<a class="link" href="#business/delivery">${t('free.change')}</a></section>`,
     fits(v.loyalty.earnIn) && `<section class="panel"><div class="panel-head"><h2>${t('biz.loyalty')}</h2>${placePill(v.loyalty.earnIn)}</div><p>${loyal ? `${t('loy.guestTitle', { n: plural(v.loyalty.goal, 'stamps') })} <strong>${Loyalty.rewardText(v)}</strong>` : t('offer.loyaltyOff')}</p>${['earnIn', 'useIn'].map(k => `<div class="list-line"><span class="grow">${t('loy.' + k)}</span>${placeSelect('loyaltyPlace', k, v.loyalty[k], t('loy.' + k))}</div>`).join('')}<a class="link" href="#business/loyalty">${t('biz.loyalty')}</a></section>`,
-    fits(v.noticeIn) && `<form class="panel stack" data-form="notice"><div class="panel-head" style="margin:0"><div><h2>${t('offer.notice')}</h2><p>${t('offer.noticeSub')}</p></div>${placePill(v.noticeIn)}</div>${UI.field(t('offer.noticeBs'), 'notice', v.notice, { attrs: 'maxlength="120"' })}${UI.field(t('offer.noticeEn'), 'noticeEn', v.noticeEn, { attrs: 'maxlength="120"' })}${UI.select(t('offer.noticeIn'), 'noticeIn', PLACES.map(p => [p, t('place.' + p)]), v.noticeIn)}<div>${UI.submit(t('common.save'))}</div></form>`,
+    fits(v.noticeIn) && `<form class="panel stack" data-form="notice"><div class="panel-head" style="margin:0"><div><h2>${t('offer.notice')}</h2><p>${t('offer.noticeSub')}</p></div>${placePill(v.noticeIn)}</div>${UI.field(t('offer.noticeBs'), 'notice', v.notice, { attrs: 'maxlength="120"' })}${UI.field(t('offer.noticeEn'), 'noticeEn', v.noticeEn, { attrs: 'maxlength="120"' })}${UI.select(t('offer.noticeIn'), 'noticeIn', PLACES.map(p => [p, t('place.' + p)]), v.noticeIn)}${UI.error()}<div>${UI.submit(t('common.save'))}</div></form>`,
     `<section class="panel"><div class="panel-head"><div><h2>${t('offer.sale')}</h2><p>${t('offer.saleSub')}</p></div><a class="link" href="#business/menu">${t('biz.menu')}</a></div>${cuts.map(i => dish(i, placeSelect('salePlace', i.id, i.saleIn, `${t('place.where')}: ${L(i)}`))).join('') || `<p class="muted sm">${t('offer.noSale')}</p>`}</section>`,
     fits('both') && `<section class="panel"><div class="panel-head"><div><h2>${t('dish.picks')}</h2><p>${t('offer.picksSub')}</p></div>${placePill('both')}</div>${picks.map(i => dish(i)).join('') || `<p class="muted sm">${t('offer.noPicks')}</p>`}</section>`,
   ].filter(Boolean);
@@ -25,7 +25,7 @@ function offersOwn(v) {
 Changes.codePlace = el => { byId(myVenue().promos, el.dataset.id).where = el.value; Store.save(); render(); UI.toast(t('place.saved', { n: t('place.' + el.value).toLowerCase() })); };
 Changes.loyaltyPlace = el => { myVenue().loyalty[el.dataset.id] = el.value; Store.save(); render(); UI.toast(t('place.saved', { n: t('place.' + el.value).toLowerCase() })); };
 Changes.salePlace = el => { byId(myVenue().items, el.dataset.id).saleIn = el.value; Store.save(); render(); UI.toast(t('place.saved', { n: t('place.' + el.value).toLowerCase() })); };
-Forms.notice = d => { Object.assign(myVenue(), { notice: d.notice.trim(), noticeEn: d.noticeEn.trim(), noticeIn: d.noticeIn }); Store.save(); render(); UI.toast(t('common.saved')); };
+Forms.notice = (d, form) => { const stop = Guard.check(myVenue(), 'notice', [d.notice, d.noticeEn]); if (stop) return formError(form, stop); Object.assign(myVenue(), { notice: d.notice.trim(), noticeEn: d.noticeEn.trim(), noticeIn: d.noticeIn }); Store.save(); render(); UI.toast(t('common.saved')); };
 
 /* ---------------- Codes ---------------- */
 Actions.codeOpenEdit = d => {
@@ -51,11 +51,7 @@ Actions.codeDelete = d => UI.confirm(t('code.deleteTitle'), t('code.deleteText')
 Actions.codeDeleteYes = d => { const v = myVenue(); v.promos = v.promos.filter(p => p.id !== d.id); Store.save(); UI.closeModal(); render(); UI.toast(t('common.deleted')); };
 
 /* ---------------- Page ---------------- */
-const promoTone = { pending: 'amber', approved: 'green', rejected: 'red' };
 Pages.business.promotions = () => {
-  const v = myVenue(), mine = state.promoRequests.filter(r => r.venueId === v.id).sort((a, b) => b.at - a.at), waiting = mine.some(r => r.status === 'pending');
-  return workTitle(t('biz.promotions'), t('offer.sub')) + `<div class="stack">${offersOwn(v)}${offerPlace && offerPlace !== 'online' ? '</div>' : `<h2 class="offer-split">${t('promo.title')}</h2><p class="sm muted">${t('promo.sub')}</p>${Venues.isFeatured(v) ? `<p class="notice green">${t('promo.active', { n: fmtDate(v.featuredUntil) })}</p>` : `<p class="notice">${t('promo.inactive')}</p>`}
-    <section class="panel"><h2 style="margin-bottom:14px">${t('promo.packages')}</h2><div class="packages">${state.settings.promo.map(([days, price]) => `<div class="package"><span>${plural(days, 'days')}</span><b class="num">${km(price)}</b><small>${t('promo.perDay', { n: km(price / days) })}</small>${UI.btn(t('promo.request'), 'promoRequest', { days, price, cls: 'light', attrs: waiting || v.status !== 'active' ? 'disabled' : '' })}</div>`).join('')}</div><small style="display:block;margin-top:12px">${t('promo.payNote')}</small></section>
-    <section class="panel"><h2 style="margin-bottom:8px">${t('promo.history')}</h2>${mine.map(r => `<div class="list-line"><span class="grow">${plural(r.days, 'days')}, ${km(r.price)}</span><small>${fmtDay(r.at)}</small>${UI.pill(t('promo.' + r.status), promoTone[r.status])}</div>`).join('') || `<p class="muted sm">${t('common.nothing')}</p>`}</section></div>`}`;
+  const v = myVenue();
+  return workTitle(t('biz.promotions'), t('offer.sub')) + `<div class="stack"><p class="notice amber row between wrap"><span>${t('offer.ownOnly')}</span><a class="link" href="#business/marketing">${t('mkt.title')}</a></p>${offersOwn(v)}</div>`;
 };
-Actions.promoRequest = d => { const v = myVenue(); if (state.promoRequests.some(r => r.venueId === v.id && r.status === 'pending')) return; state.promoRequests.push({ id: newId('q'), venueId: v.id, days: Number(d.days), price: Number(d.price), status: 'pending', at: Date.now() }); Store.save(); render(); UI.toast(t('promo.sent')); };

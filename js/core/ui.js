@@ -41,7 +41,7 @@ const UI = {
   kpi: (label, value, note = '') => `<div class="kpi"><span>${label}</span><b class="num">${value}</b><small>${note}</small></div>`,
   table: (heads, rows, emptyText) => rows.length ? `<div class="table-wrap" tabindex="0" role="region" data-keep-scroll="table"><table><thead><tr>${heads.map(h => `<th class="${h.startsWith?.('>') ? 'right' : ''}">${h.replace(/^>/, '')}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>` : `<p class="muted sm">${emptyText || t('common.nothing')}</p>`,
 
-  logo: () => `<span class="logo" aria-label="Klopa"><b>kl</b><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#cf3a1f"/><circle cx="12" cy="12" r="6" fill="#fff"/></svg><b>pa</b></span>`,
+  logo: () => `<span class="logo"><img class="logo-word" src="img/logo.svg" alt="Klopa"><img class="logo-mark" src="img/icon.svg" alt="Klopa"></span>`,
   venueLogo: (v, cls = '') => `<span class="venue-logo ${cls}" style="background:${esc(v.color)}" aria-hidden="true">${esc(v.logo)}</span>`,
   cover: v => `<div class="cover" style="background:${esc(v.cover)}">${v.art.map(a => art(a)).join('')}</div>`,
   thumb: (item, cls = '') => `<span class="thumb ${cls}">${item.photo ? `<img src="${esc(item.photo)}" alt="">` : art(item.art)}</span>`,
@@ -93,6 +93,13 @@ const newSounds = () => ({ online: 'chime', table: 'bell', call: 'knock' });
 
 /** Shows a message inside the form and returns false, so a form can do: if (bad) return formError(form, text) */
 function formError(form, text) { const el = $('.form-error', form); if (el) { el.textContent = text; el.scrollIntoView({ block: 'nearest' }); } else UI.toast(text); return false; }
+/** Cuts a photo to a small square in the browser, so it fits in localStorage, and hands it over as text. */
+function shrinkPhoto(file, size, done) {
+  if (!file) return; const img = new Image(), url = URL.createObjectURL(file);
+  img.onload = () => { const side = Math.min(img.width, img.height), c = document.createElement('canvas'); c.width = c.height = size; c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size); URL.revokeObjectURL(url); done(c.toDataURL('image/jpeg', .78)); };
+  img.onerror = () => { URL.revokeObjectURL(url); UI.toast(t('menu.badPhoto')); };
+  img.src = url;
+}
 const phoneOk = text => /^\+?[\d\s/-]{8,17}$/.test(String(text).trim());
 
 /* ---- Pieces used by several roles ---- */

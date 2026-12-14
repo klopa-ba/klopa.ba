@@ -15,6 +15,7 @@ Pages.business.settings = () => {
 };
 Forms.venueInfo = (d, form) => {
   if (d.name.trim().length < 2) return formError(form, t('error.name')); if (!phoneOk(d.phone)) return formError(form, t('error.phone')); if (d.address.trim().length < 4) return formError(form, t('error.address')); if (!(Number(d.prep) >= 5 && Number(d.prep) <= 120)) return formError(form, t('error.prep'));
+  const stop = Guard.check(myVenue(), 'name', [d.name], true) || Guard.check(myVenue(), 'desc', [d.desc, d.descEn]); if (stop) return formError(form, stop);
   Object.assign(myVenue(), { name: d.name.trim(), phone: d.phone.trim(), address: d.address.trim(), desc: d.desc.trim(), descEn: d.descEn.trim(), prep: Number(d.prep) }); Store.save(); render(); UI.toast(t('common.saved'));
 };
 Changes.hoursDay = el => $$('input[type=time]', el.closest('div')).forEach(i => { i.disabled = !el.checked; });
@@ -56,4 +57,4 @@ Pages.business.reviews = () => {
     <section class="panel"><h2 style="margin-bottom:14px">${t('review.spread')}</h2>${UI.hbars([5, 4, 3, 2, 1].map(n => ({ label: n + ' ★', value: list.filter(r => r.stars === n).length })), t('review.spread'))}<small style="display:block;margin-top:12px">${t('review.spreadNote')}</small></section></div>` : UI.empty(t('venue.noReviews'), t('review.noneText')));
 };
 Actions.replyOpen = d => { const r = byId(state.reviews, d.id); UI.modal(t('review.reply'), `<div class="reply">${UI.starRow(r.stars)}<p>${esc(r.text)}</p></div><form data-form="reply" data-id="${r.id}">${UI.area(t('review.yourReply'), 'reply', '', { attrs: 'maxlength="300"' })}${UI.error()}<div class="modal-foot">${UI.btn(t('common.back'), 'close', { cls: 'light' })}${UI.submit(t('review.replySend'))}</div></form>`, { sub: esc(r.name) }); };
-Forms.reply = (d, form) => { if (d.reply.trim().length < 2) return formError(form, t('error.reply')); byId(state.reviews, form.dataset.id).reply = d.reply.trim(); Store.save(); UI.closeModal(); render(); UI.toast(t('review.replied')); };
+Forms.reply = (d, form) => { if (d.reply.trim().length < 2) return formError(form, t('error.reply')); const stop = Guard.check(myVenue(), 'reply', [d.reply]); if (stop) return formError(form, stop); Object.assign(byId(state.reviews, form.dataset.id), { reply: d.reply.trim(), repliedAt: Date.now() }); Store.save(); UI.closeModal(); render(); UI.toast(t('review.replied')); };

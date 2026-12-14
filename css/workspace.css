@@ -22,7 +22,8 @@
   .workspace.rail { grid-template-columns: 68px minmax(0, 1fr); }
   .rail .sidebar { padding: 20px 10px; }
   .rail .side-nav a { justify-content: center; padding: 12px 0; }
-  .rail .side-nav a span:not(.count), .rail .side-foot, .rail .logo b { display: none; }
+  .rail .side-nav a span:not(.count), .rail .side-foot, .rail .logo-word { display: none; }
+  .rail .logo-mark { display: block; }
   .rail .side-nav .count { position: absolute; top: 2px; right: 0; height: 17px; min-width: 17px; font-size: .62rem; padding: 0 4px; }
   .rail .sidebar .logo { padding: 0; justify-content: center; }
   .rail .work-body { max-width: none; }
