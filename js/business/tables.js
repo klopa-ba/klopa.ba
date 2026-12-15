@@ -6,12 +6,11 @@ const tableTone = { free: '', new: 'accent', cooking: 'amber', served: 'blue', w
 
 Pages.business.tables = () => {
   const v = myVenue();
-  if (!v.dineIn) return workTitle(t('biz.tables'), t('table.sub')) + UI.empty(t('table.offTitle'), t('table.offText'), UI.btn(t('table.turnOn'), 'dineOn'), 'cevapi');
+  if (!v.dineIn) return workTitle(t('biz.tables'), t('table.sub')) + UI.empty(t('table.offTitle'), t('table.offText'), UI.btn(t('table.turnOn'), 'moduleOn', { id: 'tables' }), 'cevapi');
   if (!v.tables.length) return workTitle(t('biz.tables'), t('table.sub')) + `<div class="grid-2">${tableAddForm(v)}<section class="panel"><h2>${t('table.stepsTitle')}</h2><ol class="steps">${[1, 2, 3].map(n => `<li>${t('table.step' + n)}</li>`).join('')}</ol></section></div>`;
-  return workTitle(t('biz.tables'), t('table.sub'), UI.segment([['live', t('table.tabLive'), 'grid'], ['setup', t('table.tabSetup'), 'qr']], tablesTab, 'tablesTab')) + (tablesTab === 'live' ? tablesLive(v) : tablesSetup(v));
+  return workTitle(t('biz.tables'), t('table.sub'), UI.segment([['live', t('table.tabLive'), 'grid'], ['setup', t('table.tabSetup'), 'qr']], tablesTab, 'tablesTab') + moduleSwitch(v, 'tables')) + (tablesTab === 'live' ? tablesLive(v) : tablesSetup(v));
 };
 Actions.tablesTab = d => { tablesTab = d.value; render(); };
-Actions.dineOn = () => { const v = myVenue(); v.dineIn = true; Store.save(); render(); UI.toast(t('table.addFirst')); };
 const areasOf = v => [...new Set(v.tables.map(x => x.area))];
 
 /* ---------------- Live overview ---------------- */
@@ -31,15 +30,17 @@ Actions.tableOpen = d => {
     ${i.calls.map(c => `<div class="notice red row between"><span>${t('table.alert.' + c.kind, { n: esc(table.name) })}, ${fmtTime(c.at)}</span>${UI.btn(t('table.answered'), 'callDone', { id: c.id, table: table.id, cls: 'light small' })}</div>`).join('')}
     ${i.orders.length ? `<div class="receipt-shadow"><div class="receipt">${i.orders.map(o => `<div class="receipt-line"><strong>${o.id}, ${esc(shortName(Orders.who(o)))}</strong>${UI.status(o)}</div>${orderNote(o)}${o.items.map(x => orderLine(x, v)).join('')}${o.promo ? `<div class="receipt-line"><span>${t('code.one')} ${esc(o.promo)}</span><span class="num">${km(-o.promoCut)}</span></div>` : ''}<div class="receipt-sep"></div>`).join('')}<div class="receipt-total" style="border:0;margin:0;padding:0"><span>${t('table.toCollect')}</span><span class="num" id="table-total" data-total="${i.total}">${km(i.total)}</span></div></div></div>` : `<p class="muted">${t('table.empty')}</p>`}
     <form data-form="settle" data-id="${table.id}">${guests.map(id => { const value = reward(id); return `<label class="radio-card reward-line"><input type="checkbox" name="reward" value="${id}" data-value="${value}" data-change="rewardPick" ${value ? '' : 'disabled'}>${icon('gift')}<span class="grow"><strong>${t('loy.readyFor', { n: esc(shortName(byId(state.customers, id)?.name)) })}</strong><br><small>${Loyalty.rewardText(v)}${value ? '' : '. ' + t('loy.dishMissing')}</small></span>${value ? `<b class="num">${km(-value)}</b>` : ''}</label>`; }).join('')}
-      ${i.live.length ? `<p class="notice amber">${t('table.stillLive', { n: plural(i.live.length, 'orders') })} </p>` : ''}
+      ${guests.length ? `<div id="reward-pin" hidden>${pinField()}</div>` : ''}${UI.error()}${i.live.length ? `<p class="notice amber">${t('table.stillLive', { n: plural(i.live.length, 'orders') })} </p>` : ''}
       ${i.orders.length ? UI.btn(t('board.show'), 'boardTable', { id: table.id, ic: 'board', cls: 'ink block' }) : ''}
       <div class="modal-foot">${UI.btn(t('table.openMenu'), 'scanTable', { venue: v.id, code: table.code, ic: 'qr', cls: 'light' })}${UI.btn(t('entry.title'), 'entryFor', { id: table.id, ic: 'plus', cls: 'light' })}${i.orders.length ? `<button type="submit" class="btn green" ${i.live.length ? 'disabled' : ''}>${t('table.settle')}</button>` : ''}</div></form>`, { sub: `${esc(table.area)}${table.area ? ', ' : ''}${t('table.seats', { n: table.seats })}` });
 };
 Actions.entryFor = d => { Entry.clear('dinein'); UI.closeModal(); go('business', 'new', d.id); };
-Changes.rewardPick = () => { const el = $('#table-total'); el.textContent = km(Number(el.dataset.total) - $$('input[name=reward]:checked').reduce((s, x) => s + Number(x.dataset.value), 0)); };
+Changes.rewardPick = () => { const el = $('#table-total'), box = $('#reward-pin'); if (box) box.hidden = !$('input[name=reward]:checked'); el.textContent = km(Number(el.dataset.total) - $$('input[name=reward]:checked').reduce((s, x) => s + Number(x.dataset.value), 0)); };
 Actions.callDone = d => { Tables.answer(d.id); Store.save(); render(); Actions.tableOpen({ id: d.table }); };
 Forms.settle = (d, form) => {
-  const v = myVenue(), table = Tables.get(v, form.dataset.id), r = Tables.settle(v, table, new FormData(form).getAll('reward'));
+  const v = myVenue(), table = Tables.get(v, form.dataset.id), rewards = new FormData(form).getAll('reward'), who = rewards.length ? signer(form, d.pin) : { id: 'auto' }; if (!who) return; // a worker signs for every reward
+  const own = rewards.map(id => Loyalty.card(v.id, id)).find(c => c && Loyalty.isOwn(who, c)); if (own) return formError(form, t(Loyalty.refuse(v, own, who, 'loy.no.own')));
+  const r = Tables.settle(v, table, rewards, who.id);
   if (!r) { Actions.tableOpen({ id: form.dataset.id }); return; }
   Store.save(); UI.closeModal(); render(); UI.toast(t(r.stamped.length ? 'table.settledStamp' : 'table.settled', { n: table.name, km: km(r.total), g: plural(r.stamped.length, 'guests') }));
 };

@@ -94,7 +94,7 @@ Pages.business.reports = () => {
   const cats = v.categories.map(k => ({ label: L(k), value: sum(ranked.filter(x => byId(v.items, x.id)?.cat === k.id), x => x.value) })).filter(x => x.value).sort((a, b) => b.value - a.value);
   // Dishes
   const dishRows = ranked.slice(0, 10).map((x, i) => `<tr><td class="num muted">${i + 1}</td><td><strong>${esc(L(x))}</strong></td><td class="right num">${x.qty}</td><td class="right num">${km(x.value)}</td><td class="right num">${percent(x.value, food, 1)}</td><td class="right">${trend(x.qty, was.get(x.id)?.qty || 0)}</td></tr>`);
-  const slow = v.items.filter(i => i.available).map(i => ({ i, qty: items.get(i.id)?.qty || 0 })).sort((a, b) => a.qty - b.qty).slice(0, 5);
+  const slow = v.items.filter(i => i.available && !i.daily).map(i => ({ i, qty: items.get(i.id)?.qty || 0 })).sort((a, b) => a.qty - b.qty).slice(0, 5);
   // Speed
   const took = now.done.filter(o => !o.scheduled && Orders.acceptedAt(o)), minutes = (a, b) => (b - a) / MIN, kitchen = took.filter(o => Orders.statusTime(o, 'ready')), fromKitchen = kitchen.length > 0;
   const prep = (fromKitchen ? kitchen : took).map(o => ({ h: r.hourOf(o), m: minutes(Orders.acceptedAt(o), fromKitchen ? Orders.statusTime(o, 'ready') : Orders.statusTime(o, 'completed')) })).sort((a, b) => a.m - b.m), mins = x => x.length ? Math.round(average(x.map(y => y.m))) + ' min' : '–';
@@ -107,7 +107,9 @@ Pages.business.reports = () => {
   const tables = names.map(x => { const list = seated.filter(o => o.table === x); return { label: t('table.n', { n: x }), value: Stats.revenue(list), n: list.length }; }).sort((a, b) => b.value - a.value);
   // Lost orders and money
   const lost = {}; now.lost.forEach(o => { const k = o.status === 'rejected' ? (TEXTS['reject.' + o.reason] ? t('reject.' + o.reason) : o.reason || t('reject.other')) : t('status.' + o.status); (lost[k] ||= { n: 0, v: 0 }).n++; lost[k].v += o.total; });
-  const fees = sum(now.done, o => o.fee), discounts = sum(now.done, o => o.discount || 0), codes = sum(now.done, o => o.promoCut || 0), commission = sum(now.done, Orders.commission), plan = Plans.cost(v, n), ads = Marketing.paid(addDays(startOfDay(), -n), v);
+  const fees = sum(now.done, o => o.fee), discounts = sum(now.done, o => o.discount || 0), codes = sum(now.done, o => o.promoCut || 0), plan = round2(sum(Subs.open(v), s => s.price) * (Plans.isFree(v) ? 0 : n / 30)), ads = Marketing.paid(r.from, v);
+  // Menu visits and what promotion brought. Estimates: orders are counted when they follow a visit from a paid row, a message or a code.
+  const visits = Track.sum(v, r.from, r.to, 'n'), scans = Track.sum(v, r.from, r.to, 'q'), self = now.list.filter(o => o.source !== 'staff').length, returns = promoReturn(v, r.from, r.to);
   const line = (a, b, strong = false) => `<div class="list-line"><span class="grow">${strong ? `<strong>${a}</strong>` : a}</span>${strong ? `<strong class="num">${b}</strong>` : `<span class="num">${b}</span>`}</div>`;
   const often = [['rep.once', x => x === 1], ['rep.twice', x => x === 2 || x === 3], ['rep.often', x => x > 3]].map(([k, test]) => ({ label: t(k), value: [...guests.values()].filter(test).length }));
   const panel = (title, sub, body, cls = '') => `<section class="panel ${cls}"><div class="panel-head"><div><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div></div>${body}</section>`;
@@ -119,10 +121,11 @@ Pages.business.reports = () => {
     ${n > 1 ? `<div class="grid-2 wide-left">${panel(t('rep.when'), t('rep.whenSub'), heatmap(r))}${panel(t('rep.guests'), t('rep.guestsSub', { n: guests.size }), UI.hbars(often, t('rep.guests')) + `<small style="display:block;margin-top:12px">${t('rep.guestsNote')}</small>`)}</div>` : ''}
     <div class="grid-2 wide-left">${panel(t('rep.top'), '', UI.table(['#', t('rep.dish'), '>' + t('rep.qty'), '>' + t('rep.revenue'), '>' + t('rep.share'), '>' + t('rep.trend')], dishRows))}
       <div class="stack">${panel(t('rep.cats'), '', UI.hbars(cats.map(x => ({ ...x, show: km(x.value), tip: percent(x.value, food, 1) })), t('rep.cats')))}${n > 1 ? panel(t('rep.slow'), t('rep.slowSub'), slow.map(x => line(esc(L(x.i)), t('rep.pcs', { n: x.qty }))).join('')) : ''}</div></div>
+    <div class="grid-2 wide-left">${panel(t('roi.title'), t('roi.sub'), UI.table([t('roi.what'), '>' + t('roi.cost'), '>' + t('cash.orders'), '>' + t('rep.revenue'), '>' + t('roi.back')], returns.map(x => `<tr><td><strong>${t(x.id === 'codes' ? 'code.title' : 'mkt.kind.' + x.id)}</strong></td><td class="right num">${km(x.cost)}</td><td class="right num">${x.n}</td><td class="right num">${km(x.value)}</td><td class="right num">${x.cost ? `${num(x.value / x.cost, 1)} ×` : '–'}</td></tr>`), t('roi.none')) + `<small class="under">${t('roi.note')}</small>`)}${Report.channel ? '' : panel(t('visit.title'), t('visit.sub'), line(t('visit.all'), visits) + line(t('visit.qr'), scans) + line(t('visit.orders'), self) + line(t('visit.rate'), visits ? percent(Math.min(self, visits), visits, 1) : '–', true))}</div>
     <div class="grid-3">${panel(t('rep.speed'), t('rep.speedSub'), speed.map(x => line(...x)).join(''))}
       ${!Report.channel || Report.channel === 'delivery' ? panel(t('rep.zones'), t('rep.zonesSub'), UI.table([t('zone.one'), '>' + t('rep.qtyShort'), '>' + t('rep.avgTime'), '>' + t('rep.onTime')], zones.map(z => `<tr><td>${zoneName(z.z)}</td><td class="right num">${z.n}</td><td class="right num">${Math.round(z.mins)} min</td><td class="right num">${percent(z.ok, z.n)}</td></tr>`))) : ''}
       ${seated.length ? panel(t('rep.tables'), t('rep.tablesSub', { n: Math.round(average(stays)), a: km(Stats.revenue(seated) / seated.length) }), UI.hbars(tables.slice(0, 6).map(x => ({ ...x, show: km(x.value), tip: plural(x.n, 'orders') })), t('rep.tables'))) : ''}
-      ${panel(t('rep.money'), '', line(t('cash.food'), km(sum(now.done, o => o.subtotal))) + line(t('cash.fees'), km(fees)) + (discounts ? line(t('loy.receipt'), km(-discounts)) : '') + (codes ? line(t('code.title'), km(-codes)) : '') + (commission ? line(t('rep.commission'), km(-commission)) : '') + (plan ? line(t('rep.plan'), km(-plan)) : '') + (ads ? line(t('mkt.ads'), km(-ads)) : '') + line(t('rep.left'), km(now.revenue - commission - plan - ads), true))}
+      ${panel(t('rep.money'), '', line(t('cash.food'), km(sum(now.done, o => o.subtotal))) + line(t('cash.fees'), km(fees)) + (discounts ? line(t('loy.receipt'), km(-discounts)) : '') + (codes ? line(t('code.title'), km(-codes)) : '') + (plan ? line(t('rep.plan'), km(-plan)) : '') + (ads ? line(t('mkt.ads'), km(-ads)) : '') + line(t('rep.left'), km(now.revenue - plan - ads), true))}
       ${panel(t('rep.lostWhy'), '', Object.entries(lost).sort((a, b) => b[1].n - a[1].n).map(([k, x]) => line(`${esc(k)} (${x.n})`, km(x.v))).join('') || `<p class="muted sm">${t('rep.lostNone')}</p>`)}</div>
     <details class="panel rep-table"><summary>${t(n > 1 ? 'rep.tableDays' : 'rep.tableHours')}</summary>${UI.table([t(n > 1 ? 'common.date' : 'rep.hour'), '>' + t('cash.orders'), ...CHANNELS.map(x => '>' + t('type.' + x)), '>' + t('cart.total'), '>' + t('rep.before')], slots.map(s => `<tr><td>${s.title}</td><td class="right num">${s.list.length}</td>${s.by.map(x => `<td class="right num">${km(x)}</td>`).join('')}<td class="right num"><strong>${km(s.value)}</strong></td><td class="right num">${km(s.was)}</td></tr>`))}</details>`;
 };
@@ -133,8 +136,12 @@ Actions.reportDays = d => { Report.days = Number(d.value); render(); };
 Changes.reportChannel = el => { Report.channel = el.value; render(); };
 /** Excel with Bosnian settings expects semicolons and decimal commas. */
 Actions.reportCsv = () => {
-  const { v, n, from, to, slots } = reportData(), money = x => num(x, 2), cell = x => `"${String(x).replace(/"/g, '""')}"`;
+  const { v, n, from, to, slots } = reportData(), money = x => num(x, 2);
   const rows = [[t(n > 1 ? 'common.date' : 'rep.hour'), t('cash.orders'), ...CHANNELS.map(c => `${t('type.' + c)} (KM)`), `${t('rep.discounts')} (KM)`, `${t('cart.total')} (KM)`], ...slots.map(s => [s.day ? isoDay(s.day) : s.title, s.list.length, ...s.by.map(money), money(sum(s.list, o => (o.discount || 0) + (o.promoCut || 0))), money(s.value)])];
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + rows.map(r => r.map(cell).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
-  a.download = `klopa-${v.id}-${isoDay(from)}-${isoDay(addDays(to, -1))}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); UI.toast(t('rep.csvDone'));
+  saveCsv(`klopa-${v.id}-${isoDay(from)}-${isoDay(addDays(to, -1))}.csv`, rows);
 };
+/** Saves rows as a file that Excel opens directly. */
+function saveCsv(name, rows) {
+  const cell = x => `"${String(x).replace(/"/g, '""')}"`, a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + rows.map(r => r.map(cell).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); UI.toast(t('rep.csvDone'));
+}

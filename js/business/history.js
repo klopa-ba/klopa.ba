@@ -32,15 +32,14 @@ Actions.historyClear = () => { OrderHistory.clear(); render(); };
 Actions.historyOpen = d => {
   const o = Orders.get(d.id); if (!o) return;
   const same = o.customerId || o.phone ? myOrders().filter(x => x !== o && (o.customerId ? x.customerId === o.customerId : digitsOf(x.phone) === digitsOf(o.phone))).reverse() : [];
-  orderModal(o.id, UI.btn(t('common.close'), 'close', { cls: 'light' }) + (Orders.canReject(o) ? UI.btn(t('board.rejectBtn'), 'rejectOpen', { id: o.id, cls: 'danger' }) : '') + UI.btn(t('hist.print'), 'receiptPrint', { id: o.id, ic: 'receipt', cls: 'ink' }), `
+  orderModal(o.id, UI.btn(t('common.close'), 'close', { cls: 'light' }) + (Orders.canReject(o) ? UI.btn(t('board.rejectBtn'), 'rejectOpen', { id: o.id, cls: 'danger' }) : '') + UI.btn(t('slip.print'), 'ticketPrint', { id: o.id, ic: 'printer', cls: 'light' }) + UI.btn(t('hist.print'), 'receiptPrint', { id: o.id, ic: 'receipt', cls: 'ink' }), `
     <div class="stack tight"><p class="label">${t('hist.notes')}</p>${(o.notes || []).map(n => `<p class="reply">${esc(n.text)} <small>${fmtWhen(n.at)}</small></p>`).join('')}<form class="row" data-form="staffNote" data-id="${o.id}"><input class="input grow" name="text" maxlength="200" aria-label="${t('hist.noteAdd')}" placeholder="${t('hist.noteAdd')}">${UI.submit(t('common.add'), 'light')}</form></div>
     ${same.length ? `<div><p class="label">${t('hist.same', { n: plural(same.length, 'orders') })}</p>${same.slice(0, 4).map(x => `<div class="receipt-line"><button class="link" data-act="historyOpen" data-id="${x.id}">${x.id}</button><span class="muted">${fmtDay(x.createdAt)}</span><span class="num">${km(x.total)}</span></div>`).join('')}</div>` : ''}`);
 };
-Actions.orderDetail = d => Route.role === 'business' ? Actions.historyOpen(d) : orderModal(d.id);
+Actions.orderDetail = d => Route.role === 'business' || Route.page === 'venue' && Route.role === 'admin' ? Actions.historyOpen(d) : orderModal(d.id);
 Forms.staffNote = (d, form) => { const o = Orders.get(form.dataset.id), text = d.text.trim(); if (!text) return; (o.notes ||= []).push({ text, at: Date.now() }); Store.save(); render(); Actions.historyOpen({ id: o.id }); };
 /** Prints one receipt. It is a copy for the guest or the kitchen, not a fiscal receipt. */
 Actions.receiptPrint = d => {
-  const o = Orders.get(d.id), el = document.createElement('div'); el.className = 'print-receipt';
-  el.innerHTML = `${orderReceipt(o)}<p>${t('type.' + o.type)}${o.table ? `, ${t('table.n', { n: esc(o.table) })}` : ''}<br>${esc(Orders.who(o))}${o.phone ? `, ${esc(o.phone)}` : ''}${o.address ? `<br>${esc(o.address)}${o.addressNote ? `, ${esc(o.addressNote)}` : ''}` : ''}${o.note ? `<br>„${esc(o.note)}“` : ''}</p><p>${t('hist.notFiscal')}</p>`;
-  UI.closeModal(); document.body.append(el); document.body.classList.add('printing'); window.print(); document.body.classList.remove('printing'); el.remove();
+  const o = Orders.get(d.id);
+  printHtml(`${orderReceipt(o)}<p>${t('type.' + o.type)}${o.table ? `, ${t('table.n', { n: esc(o.table) })}` : ''}<br>${esc(Orders.who(o))}${o.phone ? `, ${esc(o.phone)}` : ''}${o.address ? `<br>${esc(o.address)}${o.addressNote ? `, ${esc(o.addressNote)}` : ''}` : ''}${o.note ? `<br>„${esc(o.note)}“` : ''}</p><p>${t('hist.notFiscal')}</p>`);
 };

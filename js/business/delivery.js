@@ -13,7 +13,7 @@ Pages.business.delivery = () => {
   const v = myVenue(), e = ZoneEdit; if (e.venueId !== v.id) Object.assign(e, { venueId: v.id, undo: [], test: null });
   const testing = e.brush === 'test', x = e.test ? Cart.price(v, 'delivery', [], e.test) : null, attrs = testing ? pinAttrs('zoneTest', e.test) : e.brush === 'move' ? pinAttrs('venueMove', v.pos) : `data-paint="${e.brush}"`;
   const tool = k => `<button class="zone-tool ${e.brush === k ? 'active' : ''}" aria-pressed="${e.brush === k}" data-act="zoneBrush" data-value="${k}">${'123'.includes(k) ? `<i class="zone-key z${k}">${k}</i>` : icon({ 0: 'trash', move: 'store', test: 'pin' }[k])}${t('zone.tool' + ('123'.includes(k) ? '' : '.' + k), { n: k })}</button>`;
-  return workTitle(t('biz.delivery'), t('zone.sub'), UI.toggle(t(v.delivery ? 'zone.on' : 'zone.off'), 'venueService', v.delivery, { key: 'delivery' })) + (v.delivery && !Venues.delivers(v) ? `<p class="notice red" style="margin-bottom:16px">${t('zone.noneDrawn')}</p>` : '') +
+  return workTitle(t('biz.delivery'), t('zone.sub'), moduleSwitch(v, 'delivery')) + (v.delivery && !Venues.delivers(v) ? `<p class="notice red" style="margin-bottom:16px">${t('zone.noneDrawn')}</p>` : '') +
     `<div class="grid-2 wide-left"><section class="panel stack"><div class="zone-tools" role="group" aria-label="${t('zone.tools')}">${ZONE_TOOLS.map(tool).join('')}</div>
       <p class="sm muted">${t('zone.help.' + ('123'.includes(e.brush) ? 'paint' : e.brush), { n: e.brush, km: state.settings.radius })}</p>
       <div class="map-box">${CityMap.svg(v.city, { venue: v, pin: testing ? e.test : null, bad: x?.outside, attrs, label: t('zone.mapLabel'), id: 'zone-map' })}</div>${testing && e.test ? rideFacts(v, x, true) : ''}

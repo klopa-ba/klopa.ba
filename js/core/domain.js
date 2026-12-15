@@ -91,6 +91,7 @@ const Customers = {
   isBlocked: phone => Boolean(Customers.me().blocked || phone && Customers.byPhone(phone)?.blocked),
   signIn(c) {
     for (const id of state.guest.orders) { const o = Orders.get(id); if (o) o.customerId = c.id; } // orders made just before signing in move to the profile
+    for (const x of state.cards) if (!x.customerId && x.status !== 'removed' && digitsOf(x.phone) === digitsOf(c.phone) && !Loyalty.card(x.venueId, c.id)) x.customerId = c.id; // a printed card moves into the app
     state.customerId = c.id; state.guest = newGuest();
   },
   /** `login` = 'google' or 'email'. The city follows from the first address. */
@@ -134,7 +135,7 @@ const Cart = {
   },
   /** Cart line with current menu prices; null when the dish is gone or unavailable. */
   detail(line, venue = this.venue, type = state.cart.type) {
-    const item = venue && byId(venue.items, line.itemId); if (!item || !item.available) return null;
+    const item = venue && byId(venue.items, line.itemId); if (!onMenu(venue, item)) return null;
     const options = Object.entries(line.choices).flatMap(([gid, ids]) => { const g = byId(venue.optionGroups, gid); return g ? ids.map(id => byId(g.choices, id)).filter(Boolean).map(c => g.type === 'single' ? c : { ...c, extra: true }) : []; });
     return { item, options, without: item.parts.filter(p => line.without?.includes(p.id)), unit: round2(Sale.price(item, type) + options.reduce((s, o) => s + o.price, 0)) };
   },
@@ -176,12 +177,13 @@ const Promos = {
     if (!worksFor(p.where, type)) return p.where === 'venue' ? 'code.onlyVenue' : 'code.onlyOnline';
     if (p.kind === 'delivery' && type !== 'delivery') return 'code.onlyDelivery';
     if (subtotal < p.min) return 'code.tooSmall';
+    if (p.loyal && Loyalty.card(v.id, who.id || who.phone && Customers.byPhone(who.phone)?.id)?.status !== 'active') return 'code.onlyLoyal';
     if (p.once && this.uses(v, p).some(o => who.id && o.customerId === who.id || who.orders?.includes(o.id) || who.phone && digitsOf(o.phone) === digitsOf(who.phone))) return 'code.once';
     return '';
   },
   cut(p, subtotal) { const value = p.kind === 'percent' ? round2(subtotal * p.value / 100) : p.kind === 'amount' ? p.value : 0; return Math.min(subtotal, p.max && p.kind === 'percent' ? Math.min(p.max, value) : value); },
   text(p) { return p.kind === 'percent' ? t('code.textPercent', { n: num(p.value) }) : p.kind === 'amount' ? t('code.textAmount', { n: km(p.value) }) : t('code.textDelivery'); },
-  rules(p) { return [p.min ? t('code.ruleMin', { n: km(p.min) }) : '', p.kind === 'percent' && p.max ? t('code.ruleMax', { n: km(p.max) }) : '', p.until ? t('code.ruleUntil', { n: fmtDate(p.until) }) : '', p.once ? t('code.ruleOnce') : ''].filter(Boolean).join(', '); },
+  rules(p) { return [p.min ? t('code.ruleMin', { n: km(p.min) }) : '', p.kind === 'percent' && p.max ? t('code.ruleMax', { n: km(p.max) }) : '', p.until ? t('code.ruleUntil', { n: fmtDate(p.until) }) : '', p.once ? t('code.ruleOnce') : '', p.loyal ? t('code.ruleLoyal') : ''].filter(Boolean).join(', '); },
 };
 
 /* ---------------- Orders ---------------- */
@@ -198,11 +200,9 @@ const Orders = {
   statusTime: (o, s) => o.history.find(h => h.s === s)?.at,
   reviewed: o => state.reviews.some(r => r.orderId === o.id),
 
-  /** Orders at the table have their own commission, set in Admin. Orders typed in by staff did not come through Klopa: no commission. */
-  planFor: (v, type, source) => Plans.isFree(v) && v.plan.type === 'commission' ? { type: 'commission', value: 0 } : source === 'staff' && v.plan.type === 'commission' ? { type: 'commission', value: 0 } : type === 'dinein' && v.plan.type === 'commission' ? { type: 'commission', value: state.settings.dineCommission } : { ...v.plan },
   add(data) {
     const v = Venues.get(data.venueId);
-    const o = { id: 'K-' + state.nextNumber++, source: 'app', zone: null, zoneMins: 0, pos: null, address: null, addressNote: '', note: '', changeFrom: null, scheduled: null, reason: null, fee: 0, discount: 0, promo: null, promoCut: 0, tableId: null, table: null, paidAt: null, ...data, prep: v.prep, plan: this.planFor(v, data.type, data.source), createdAt: Date.now(), status: 'new', history: [{ s: 'new', at: Date.now() }] };
+    const o = { id: 'K-' + state.nextNumber++, source: 'app', zone: null, zoneMins: 0, pos: null, address: null, addressNote: '', note: '', changeFrom: null, scheduled: null, reason: null, fee: 0, discount: 0, promo: null, promoCut: 0, tableId: null, table: null, paidAt: null, ...data, prep: v.prep, createdAt: Date.now(), status: 'new', history: [{ s: 'new', at: Date.now() }] };
     state.orders.push(o); return o;
   },
   /** 'full' = every step, 'simple' = New, In progress, Completed. Each venue chooses; switching is safe at any time. */
@@ -234,12 +234,9 @@ const Orders = {
   /** Who made the step: the guest, or the venue. */
   by: (o, h) => h.s === 'cancelled' || h.s === 'new' && o.source !== 'staff' ? 'guest' : 'venue',
 
-  /** Commission is charged on food after discounts, not on the delivery fee. Subscription venues pay no commission. */
-  commission: o => o.status === 'completed' && o.plan.type === 'commission' ? round2(Math.max(0, o.subtotal - (o.discount || 0) - (o.promoCut || 0)) * o.plan.value / 100) : 0,
-
   /** Random believable order, used by "Simulate new order". */
   simulate(venue) {
-    const items = venue.items.filter(i => i.available); if (!items.length) return null;
+    const items = venue.items.filter(i => onMenu(venue, i)); if (!items.length) return null;
     const pick = a => a[Math.floor(Math.random() * a.length)];
     const pool = state.customers.filter(c => c.city === venue.city && c.id !== state.customerId && !c.blocked), c = pick(pool.length ? pool : state.customers);
     const table = venue.dineIn && venue.tables.length && (Math.random() < .4 || !venue.delivery && !venue.pickup) ? pick(venue.tables) : null, noProfile = Boolean(table) && Math.random() < .5;
@@ -291,63 +288,19 @@ const Tables = {
   answer(id) { state.calls = state.calls.filter(c => c.id !== id); },
 
   /** Takes the money for a table, applies chosen rewards, adds loyalty visits and frees the table. */
-  settle(v, table, rewardIds = []) {
+  settle(v, table, rewardIds = [], by = 'auto') {
     const orders = this.orders(v, table); if (!orders.length || orders.some(Orders.isLive)) return null;
     const guests = [...new Set(orders.map(o => o.customerId).filter(Boolean))], stamped = [];
     for (const id of guests) {
       const mine = orders.filter(o => o.customerId === id), spent = sum(mine, o => o.total);
-      if (rewardIds.includes(id)) Loyalty.redeem(v, id, mine);
-      if (Loyalty.earns(v, 'dinein') && Loyalty.visit(v, id, spent)) stamped.push(id);
+      if (rewardIds.includes(id)) Loyalty.redeem(v, id, mine, by);
+      if (Loyalty.earns(v, 'dinein') && Loyalty.visit(v, id, spent, { bill: mine[0].id })) stamped.push(id);
     }
     orders.forEach(o => { o.paidAt = Date.now(); });
     state.calls = state.calls.filter(c => c.venueId !== v.id || c.tableId !== table.id);
     if (state.table?.venueId === v.id && state.table.tableId === table.id) this.leave();
     return { total: sum(orders, o => o.total), stamped };
   },
-};
-
-/* ---------------- Loyalty: the venue chooses where stamps are earned (earnIn) and where the reward is used (useIn) ---------------- */
-const Loyalty = {
-  /** True when the venue offers this service at all; '' = any. */
-  serves: (v, type) => type === 'dinein' ? v.dineIn : v.delivery || v.pickup,
-  earns(v, type) { return Boolean(v.loyalty.active && this.serves(v, type) && worksFor(v.loyalty.earnIn, type)); },
-  uses(v, type) { return Boolean(v.loyalty.active && this.serves(v, type) && worksFor(v.loyalty.useIn, type)); },
-  /** The card is worth showing here: a stamp or the reward is possible. */
-  shows(v, type) { return this.earns(v, type) || this.uses(v, type); },
-  isOn(v) { return this.earns(v, 'dinein') || this.earns(v, 'delivery'); },
-  card: (venueId, customerId) => state.cards.find(c => c.venueId === venueId && c.customerId === customerId),
-  stamps(v, customerId) { return this.card(v.id, customerId)?.stamps || 0; },
-  isFull(v, customerId) { return this.stamps(v, customerId) >= v.loyalty.goal; },
-  isReady(v, customerId, type) { return this.uses(v, type) && this.isFull(v, customerId); },
-  /** Adds a stamp. At most one per day, and only above the minimum bill. */
-  visit(v, customerId, spent, at = Date.now()) {
-    if (!v.loyalty.active || spent < v.loyalty.minSpend) return false;
-    let c = this.card(v.id, customerId);
-    if (c?.lastAt && startOfDay(c.lastAt) === startOfDay(at)) return false;
-    if (!c) { c = { venueId: v.id, customerId, stamps: 0, visits: 0, redeemed: 0, saved: 0, lastAt: null, joined: at }; state.cards.push(c); }
-    c.stamps++; c.visits++; c.lastAt = at; return true;
-  },
-  /** Value of the reward on a bill; 0 when the free dish is not on it. Delivery is never part of the reward. */
-  worth(v, total, items) {
-    const r = v.loyalty; if (r.kind === 'percent') return round2(total * r.value / 100); if (r.kind === 'amount') return Math.min(total, r.value);
-    const prices = items.filter(i => i.itemId === r.dishId).map(i => i.unit); return prices.length ? Math.min(total, Math.max(...prices)) : 0;
-  },
-  value(v, orders) { return this.worth(v, sum(orders, o => o.total), orders.flatMap(o => o.items)); },
-  /** Takes the stamps for one reward off the card. */
-  take(v, customerId, value) { const c = this.card(v.id, customerId); c.stamps -= v.loyalty.goal; c.redeemed++; c.saved = round2(c.saved + value); return v.loyalty.goal; },
-  /** At the table: lowers the bills when staff settle. */
-  redeem(v, customerId, orders) {
-    const value = this.value(v, orders); if (!this.isReady(v, customerId, 'dinein') || !value) return 0;
-    let left = value; for (const o of orders) { const cut = Math.min(left, o.total); o.discount = round2((o.discount || 0) + cut); o.total = round2(o.total - cut); left = round2(left - cut); }
-    this.take(v, customerId, value); return value;
-  },
-  /** Online: a delivered or picked-up order earns a stamp; a declined or cancelled one returns the reward that was used. */
-  follow(o) {
-    const v = Venues.get(o.venueId); if (!v || o.type === 'dinein' || !o.customerId) return;
-    if (o.status === 'completed' && this.earns(v, o.type)) o.stamped = this.visit(v, o.customerId, round2(o.subtotal - (o.promoCut || 0)));
-    if (['rejected', 'cancelled'].includes(o.status) && o.rewardStamps) { const c = this.card(v.id, o.customerId); if (c) { c.stamps += o.rewardStamps; c.redeemed--; c.saved = round2(c.saved - o.discount); } o.rewardStamps = 0; o.rewardBack = true; }
-  },
-  rewardText(v) { const r = v.loyalty; return r.kind === 'percent' ? t('loy.rewardPercent', { n: num(r.value) }) : r.kind === 'amount' ? t('loy.rewardAmount', { n: km(r.value) }) : t('loy.rewardDish', { n: L(byId(v.items, r.dishId) || { name: '–' }) }); },
 };
 
 /* ---------------- Statistics ---------------- */

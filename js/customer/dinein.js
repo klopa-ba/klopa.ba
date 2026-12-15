@@ -55,13 +55,19 @@ const loyaltyRule = v => `${t('loy.rule.' + v.loyalty.earnIn, { n: km(v.loyalty.
 /** `sample` draws a preview for the business, with that many stamps. */
 function stampCard(v, sample = null) {
   if (sample === null && Customers.isGuest()) return `<section class="stamp-card" style="--card:${esc(v.color)}"><div class="row">${icon('gift')}<strong>${t('loy.guestTitle', { n: plural(v.loyalty.goal, 'stamps') })} ${Loyalty.rewardText(v)}</strong></div><p class="sm">${t('loy.guestText')} <button type="button" class="link" data-act="signInOpen">${t('guest.signUp')}</button></p><small>${loyaltyRule(v)}</small></section>`;
-  const goal = v.loyalty.goal, n = sample ?? Loyalty.stamps(v, state.customerId), ready = n >= goal, shown = Math.min(n, goal);
+  const goal = v.loyalty.goal, n = sample ?? Loyalty.stamps(v, state.customerId), card = sample === null ? Loyalty.card(v.id, state.customerId) : null, stop = card?.status === 'blocked', ready = !stop && n >= goal, shown = Math.min(n, goal);
   return `<section class="stamp-card ${ready ? 'ready' : ''}" style="--card:${esc(v.color)}"><div class="row between"><strong>${esc(v.name)}</strong><span class="sm">${t('loy.count', { a: shown, b: goal })}</span></div>
     <div class="stamps" role="img" aria-label="${t('loy.count', { a: shown, b: goal })}">${Array.from({ length: goal }, (_, i) => `<i class="${i < shown ? 'on' : ''} ${i === goal - 1 ? 'last' : ''}">${i === goal - 1 ? icon('gift') : i < shown ? icon('check') : ''}</i>`).join('')}</div>
-    <p class="sm">${ready ? `<strong>${t('loy.ready')}</strong> ${Loyalty.rewardText(v)}. ${t('loy.readyHow.' + v.loyalty.useIn)}` : `${t('loy.left', { n: plural(goal - shown, 'stamps') })} <strong>${Loyalty.rewardText(v)}</strong>`}</p><small>${loyaltyRule(v)}</small></section>`;
+    <p class="sm">${stop ? `<strong>${t('card.blockedGuest')}</strong>` : ready ? `<strong>${t('loy.ready')}</strong> ${Loyalty.rewardText(v)}. ${t('loy.readyHow.' + v.loyalty.useIn)}` : `${t('loy.left', { n: plural(goal - shown, 'stamps') })} <strong>${Loyalty.rewardText(v)}</strong>`}</p><small>${loyaltyRule(v)}</small>${card && !stop ? `<button type="button" class="card-show" data-act="myCard" data-id="${card.id}">${icon('qr')}<span class="grow">${t('card.showMine')}</span><b class="num">${Loyalty.show(card.no)}</b></button>` : ''}</section>`;
 }
+/** The card as the guest shows it to the waiter. The code changes every minute, so a photo of it is useless. */
+Actions.myCard = d => {
+  const c = Loyalty.get(d.id), v = Venues.get(c.venueId);
+  UI.modal(esc(v.name), `<div class="my-card"><div class="card-qr big">${QR.svg(Loyalty.show(c.no), t('card.no'))}</div><p class="num"><strong>${Loyalty.show(c.no)}</strong></p><p class="label">${t('card.codeNow')}</p><output class="card-code num" data-card-code="${c.id}"></output><small data-card-left></small><p class="sm muted">${t('card.codeText')}</p></div>`, { sub: t('loy.count', { a: Math.min(c.stamps, v.loyalty.goal), b: v.loyalty.goal }) }); cardTick();
+};
+function cardTick() { const el = $('[data-card-code]'), c = el && Loyalty.get(el.dataset.cardCode); if (!c) return; el.textContent = Loyalty.code(c); $('[data-card-left]').textContent = t('card.codeLeft', { n: 60 - Math.floor(Date.now() / 1000) % 60 }); }
 /** All loyalty cards of the signed-in customer, for the profile page. */
 function myCards() {
-  const cards = state.cards.filter(c => c.customerId === state.customerId).map(c => Venues.get(c.venueId)).filter(v => v && v.status === 'active' && Loyalty.isOn(v));
-  return `<section class="stack" style="margin-bottom:24px"><div><h2>${t('loy.mine')}</h2><p class="sm muted">${t('loy.mineSub')}</p></div>${cards.length ? `<div class="card-grid">${cards.map(v => `<a href="#customer/venue/${v.id}">${stampCard(v)}</a>`).join('')}</div>` : `<p class="notice">${t('loy.mineNone')}</p>`}</section>`;
+  const cards = state.cards.filter(c => c.customerId === state.customerId && c.status !== 'removed').map(c => Venues.get(c.venueId)).filter(v => v && v.status === 'active' && Loyalty.isOn(v));
+  return `<section class="stack" style="margin-bottom:24px"><div><h2>${t('loy.mine')}</h2><p class="sm muted">${t('loy.mineSub')}</p></div>${cards.length ? `<div class="card-grid">${cards.map(v => stampCard(v)).join('')}</div>` : `<p class="notice">${t('loy.mineNone')}</p>`}</section>`;
 }

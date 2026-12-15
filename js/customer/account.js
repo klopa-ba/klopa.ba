@@ -19,7 +19,7 @@ Actions.reorder = d => {
 Actions.reorderYes = d => {
   const o = Orders.get(d.id), v = Venues.get(o.venueId); Cart.start(v); let dropped = 0;
   for (const line of o.items) {
-    const item = byId(v.items, line.itemId); if (!item?.available || o.missing?.some(x => x.itemId === line.itemId)) { dropped++; continue; }
+    const item = byId(v.items, line.itemId); if (!onMenu(v, item) || o.missing?.some(x => x.itemId === line.itemId)) { dropped++; continue; }
     const choices = line.choices || {}; // older demo orders only stored option names: find them again
     if (!line.choices) for (const gid of item.groups) { const g = byId(v.optionGroups, gid); if (!g) continue; const hit = g.choices.filter(c => line.options.some(x => x.name === c.name)); if (hit.length) choices[gid] = hit.map(c => c.id); else if (g.type === 'single') choices[gid] = [g.choices[0].id]; }
     Cart.add(v, { itemId: item.id, qty: line.qty, choices, without: item.parts.filter(p => line.without?.some(x => x.name === p.name)).map(p => p.id), note: line.note || '' });
@@ -70,9 +70,8 @@ Forms.profile = (d, form) => {
 };
 
 /* ---------------- Register a venue (lands in Admin as "pending") ---------------- */
-const planOffer = () => t('partner.sub', { m: state.settings.freeMonths, s: km(state.settings.subscription) });
 Pages.customer.partner = () => `<div class="page narrow"><header class="page-title"><h1>${t('partner.title')}</h1><p class="muted">${planOffer()}</p></header>
-  <form class="panel stack" data-form="partner"><div class="field-row">${UI.field(t('partner.venue'), 'name')}${UI.field(t('partner.owner'), 'owner')}</div><div class="field-row">${UI.select(t('common.city'), 'city', state.cities.filter(c => c.active).map(c => [c.id, c.name]))}${UI.select(t('venue.type'), 'type', state.types.map(x => [x.id, L(x)]))}</div><div class="field-row">${UI.field(t('common.address'), 'address')}${UI.field(t('common.phone'), 'phone', '', { type: 'tel' })}</div>${UI.area(t('partner.desc'), 'desc', '', { attrs: 'maxlength="160"' })}${UI.error()}<div>${UI.submit(t('partner.send'))}</div></form></div>`;
+  <form class="panel stack" data-form="partner"><div class="field-row">${UI.field(t('partner.venue'), 'name')}${UI.field(t('partner.owner'), 'owner')}</div><div class="field-row">${UI.select(t('common.city'), 'city', state.cities.filter(c => c.active).map(c => [c.id, c.name]))}${UI.select(t('venue.type'), 'type', state.types.map(x => [x.id, L(x)]))}</div><div class="field-row">${UI.field(t('common.address'), 'address')}${UI.field(t('common.phone'), 'phone', '', { type: 'tel' })}</div>${UI.area(t('partner.desc'), 'desc', '', { attrs: 'maxlength="160"' })}${packPicker()}${UI.error()}<div>${UI.submit(t('partner.send'))}</div></form></div>`;
 Forms.partner = (d, form) => {
   if (d.name.trim().length < 2 || d.owner.trim().length < 2) return formError(form, t('error.name')); if (d.address.trim().length < 4) return formError(form, t('error.address')); if (!phoneOk(d.phone)) return formError(form, t('error.phone'));
   const v = Admin.newVenue(d); state.venues.push(v); Store.save();

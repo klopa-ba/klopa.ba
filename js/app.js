@@ -10,12 +10,13 @@ const langSwitch = () => state.settings.english ? `<div class="segment lang-swit
 
 const lastPage = {}; // where each role was left, so switching roles returns to the same place
 Actions.role = d => { const [page, param] = lastPage[d.to] || ['home']; go(d.to, page, param); };
-Actions.lang = d => { state.lang = d.to; Store.save(); render(); };
+Actions.lang = d => { Langs.set(d.to); Store.save(); render(); };
 Actions.resetAsk = () => UI.confirm(t('demo.resetTitle'), t('demo.resetText'), t('demo.reset'), 'resetYes', {}, 'danger');
-Actions.resetYes = () => { Store.reset(); checkout = null; cashDay = null; Object.assign(Browse, { q: '', city: '', type: '', cuisine: '', open: false, service: '', rating: '', sort: 'top' }); venueQuery = ''; messageDraft = null; Feed.last = null; Entry.clear(); OrderHistory.clear(); Board.filter = ''; Board.reset(); Object.keys(lastPage).forEach(k => delete lastPage[k]); UI.closeModal(); go('customer', 'home'); UI.toast(t('demo.resetDone')); };
+Actions.resetYes = () => { Store.reset(); checkout = null; cashDay = null; Object.assign(Browse, { q: '', city: '', type: '', cuisine: '', open: false, service: '', rating: '', sort: 'top' }); venueQuery = ''; messageDraft = null; billMonth = ''; AdminVenues.only = ''; Loy.venueId = ''; Loy.tab = 'cards'; Object.assign(Mkt, { days: 30, kind: '', status: 'live', city: '', q: '', view: 'list', msgQ: '' }); adSeen.clear(); Browse.via = null; Feed.last = null; Entry.clear(); OrderHistory.clear(); Board.filter = ''; Board.reset(); Object.keys(lastPage).forEach(k => delete lastPage[k]); UI.closeModal(); go('customer', 'home'); UI.toast(t('demo.resetDone')); };
 
 /* ---------------- Router: #role/page/param ---------------- */
 function go(role, page = 'home', param = '') {
+  if (role === 'business' && Route.role === 'admin' && Route.page === 'venue') { state.businessVenueId = myVenue().id; Store.save(); } // from the venue page in Admin: continue with the same venue
   const hash = `#${role}/${page}${param ? '/' + encodeURIComponent(param) : ''}`;
   if (location.hash === hash) { render(); return; }
   location.hash = hash; route();
@@ -26,11 +27,12 @@ function route() {
   routed = location.hash;
   let [role, page, param] = location.hash.slice(1).split('/');
   // Direct venue link: index.html?venue=pizzeria-roma
-  const direct = new URLSearchParams(location.search).get('venue');
+  const query = new URLSearchParams(location.search), direct = query.get('venue');
   if (!role && direct) {
-    [role, page, param] = ['customer', 'venue', direct];
+    [role, page, param] = ['customer', query.get('daily') ? 'daily' : query.get('rate') ? 'rate' : 'venue', direct];
+    if (query.get('lang')) { Langs.set(query.get('lang')); Store.save(); } // link or QR code for one language
     // QR code on a table: index.html?venue=pizzeria-roma&t=CODE
-    const code = new URLSearchParams(location.search).get('t'), v = Venues.get(direct);
+    const code = query.get('t'), v = Venues.get(direct);
     if (code) { if (Store.first) Customers.signOut(); /* someone who just scanned the code on their own phone has no profile yet */ const ok = Tables.enter(v, code); Store.save(); setTimeout(() => UI.toast(ok ? t('table.welcome', { n: Tables.session(v.id).name }) : t('table.badCode')), 50); }
   }
   if (!Pages[role]) role = 'customer'; if (!Pages[role][page]) page = 'home';
@@ -58,6 +60,8 @@ function render() {
 /** Takes over another tab's changes first, so no tab overwrites newer data. */
 const fresh = run => { Store.pull(); run(); };
 document.addEventListener('click', e => {
+  const ad = e.target.closest('[data-via]'); if (ad) { Browse.via = { id: ad.dataset.id, kind: ad.dataset.via }; Track.add(Venues.get(ad.dataset.id), 'c' + AD_KEY[ad.dataset.via]); Store.save(); } // opened from a paid row on the home page
+  const biz = e.target.closest('a[href^="#business/"]'); if (biz && Route.role === 'admin' && Route.page === 'venue') { state.businessVenueId = myVenue().id; Store.save(); }
   const el = e.target.closest('[data-act]');
   if (el && !el.disabled) { if (el.tagName !== 'INPUT') e.preventDefault(); fresh(() => Actions[el.dataset.act]?.(el.dataset, el, e)); return; }
   if (e.target.closest('.side-nav a')) $('#workspace')?.classList.remove('nav-open');
@@ -81,7 +85,7 @@ function syncTabs() {
 }
 window.addEventListener('storage', syncTabs);
 setInterval(() => {
-  syncTabs();
+  syncTabs(); Subs.sync(); cardTick();
   // Waiting-time counters tick without redrawing the page.
   $$('[data-wait]').forEach(el => {
     const o = Orders.get(el.dataset.wait); if (!o) return;

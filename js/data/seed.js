@@ -23,7 +23,7 @@ function buildOptionGroups() {
 const newLimits = () => ({ dinein: 20, pickup: 20 });
 /** Someone without a profile, who orders at a table. Kept on this device only. */
 const newGuest = () => ({ guest: true, name: '', phone: '', city: '', address: '', addressNote: '', pos: null, addresses: [], favorites: [], orders: [], blocked: false });
-const newLoyalty = () => ({ active: false, earnIn: 'both', useIn: 'both', goal: 8, minSpend: 10, kind: 'amount', value: 10, dishId: null });
+const newLoyalty = () => ({ active: false, earnIn: 'both', useIn: 'both', goal: 8, minSpend: 10, kind: 'amount', value: 10, dishId: null, needCode: true, needBill: true, dayLimit: 10 });
 /** Tables with their QR codes. Codes are fixed in the demo, so printed cards survive a reset. */
 function buildTables(v, areas) {
   let n = 0; const rnd = seededRandom([...v.id].reduce((s, c) => s * 31 + c.charCodeAt(0) | 0, 7));
@@ -38,7 +38,7 @@ function buildVenue(v) {
     return { id, cat: d.cat, name: d.name, nameEn: d.nameEn, desc: d.desc, descEn: d.descEn, art: d.art, photo: null, price: price ? Number(price) : d.price, allergens: [...d.allergens], groups: [...d.groups], available: true,
       was: [offer.sale?.[id]].flat()[0] || null, saleIn: [offer.sale?.[id]].flat()[1] || 'both', recommended: picks.includes(id), labels: Object.keys(LABEL_SEED).filter(k => LABEL_SEED[k].split(',').includes(id)), highlight: offer.notes?.[id]?.[0] || '', highlightEn: offer.notes?.[id]?.[1] || '', parts: (PARTS[id] || []).map(([name, nameEn], i) => ({ id: 'p' + i, name, nameEn })) };
   });
-  const ad = AD_SEED[v.id] || {}, joined = v.status ? 2 : [200, 160, 45, 130][VENUE_SEED.indexOf(v) % 4]; // some venues are still in their free months
+  const joined = v.status ? 2 : [200, 160, 45, 130][VENUE_SEED.indexOf(v) % 4]; // some venues are still in their free months
   const dine = DINE_SEED[v.id], loyalty = newLoyalty();
   if (dine?.loyalty) { const [goal, minSpend, kind, value, earnIn = 'venue', useIn = earnIn] = dine.loyalty; Object.assign(loyalty, { active: true, earnIn, useIn, goal, minSpend, kind }, kind === 'dish' ? { value: 0, dishId: value } : { value }); }
   const catIds = [...new Set(items.map(i => i.cat))], used = new Set(items.flatMap(i => i.groups));
@@ -46,13 +46,12 @@ function buildVenue(v) {
     id: v.id, name: v.name, city: v.city, type: v.type, cuisines: v.cuisines, color: v.color, cover: v.cover, logo: v.logo, art: v.art,
     owner: v.owner, phone: v.phone, address: v.address, desc: v.desc, descEn: v.descEn,
     status: v.status || 'active', accepting: !v.closed, delivery: true, pickup: true,
-    workflow: SIMPLE_WORKFLOW.includes(v.id) ? 'simple' : 'full', dineIn: Boolean(dine), tables: dine ? buildTables(v, dine.areas) : [], loyalty,
+    workflow: SIMPLE_WORKFLOW.includes(v.id) ? 'simple' : 'full', dineIn: Boolean(dine), tables: dine ? buildTables(v, dine.areas) : [], loyalty, staff: [['u1', v.owner, v.phone, 'owner', '1111'], ...(STAFF_SEED[v.id] || []).map(([name, phone], i) => ['u' + (i + 2), name, phone, 'waiter', String(i + 2).repeat(4)])].map(([id, name, phone, role, pin]) => ({ id, name, phone, role, pin })),
     prep: v.prep, limits: newLimits(),
     hours: [v.hours[2], v.hours[0], v.hours[0], v.hours[0], v.hours[0], v.hours[0], v.hours[1]].map(span), // index = Date.getDay()
     holidays: [], pos, zones, area: CityMap.rings(pos, ZONE_KM.slice(0, v.zones.length)), notice: offer.notice?.[0] || '', noticeEn: offer.notice?.[1] || '', noticeIn: 'both', sounds: newSounds(),
     promos: (offer.codes || []).map(([code, kind, value, min, max, once, open, where = 'online'], i) => ({ id: 'd' + i, code, where, kind, value, min, max: max || null, once, open, until: addDays(startOfDay(), 21 + i * 20), limit: null, active: true })),
-    plan: { type: 'subscription', value: 17 }, freeUntil: v.status ? null : Plans.freeUntil(Date.now() - joined * DAY, 3), adsBlocked: false, messagesLeft: ad.messages || 0, off: OFF_SEED[v.id] || [], booking: BOOKING_SEED[v.id] ? newBooking({ on: true, seats: BOOKING_SEED[v.id][0], max: BOOKING_SEED[v.id][1], auto: BOOKING_SEED[v.id][2] }) : newBooking(),
-    ads: Object.fromEntries(AD_PLACES.map(k => [k, k === 'featured' ? v.featured : ad[k]]).filter(x => x[1]).map(([k, days]) => [k, addDays(startOfDay(), days)])),
+    freeUntil: v.status ? null : Plans.freeUntil(Date.now() - joined * DAY, 3), subs: [], crm: newCrm(), langs: [], google: { link: '', remind: true }, adsBlocked: false, messagesLeft: MESSAGES_LEFT[v.id] || 0, off: OFF_SEED[v.id] || [], booking: BOOKING_SEED[v.id] ? newBooking({ on: true, seats: BOOKING_SEED[v.id][0], max: BOOKING_SEED[v.id][1], auto: BOOKING_SEED[v.id][2] }) : newBooking(),
     ratingBase: { avg: v.rating[0], count: v.rating[1] }, joined: Date.now() - joined * DAY,
     categories: catIds.map(id => ({ id, name: MENU_CATEGORIES[id][0], nameEn: MENU_CATEGORIES[id][1] })),
     items, optionGroups: buildOptionGroups().filter(g => used.has(g.id)),
@@ -108,7 +107,7 @@ function buildSeed() {
       zone: zone ? zone.n : null, zoneMins: zone ? zone.mins : 0, pos: zone ? customer.pos : null, address: zone ? customer.address : null, addressNote: '', note: rnd() < .14 ? pick(type === 'delivery' ? ['Dobro zapečeno, molim.', 'Pozovite kad stignete.', 'Zvono ne radi.', 'Dodajte više salveta, hvala.'] : ['Dobro zapečeno, molim.', 'Dodajte više salveta, hvala.', 'Sve zajedno, molim.']) : '',
       items, subtotal, fee, ...(deal ? { promo: deal.code, promoCut } : {}), total, changeFrom: rnd() < .45 && type !== 'dinein' ? [20, 50, 100, 200].find(n => n >= total) || null : null,
       scheduled: null, prep: venue.prep, createdAt: at, status, history: path.map(s => ({ s, at: at + steps[s] * MIN })),
-      reason: status === 'rejected' ? pick(reasons) : null, plan: (type === 'dinein' || phoned) && venue.plan.type === 'commission' ? { type: 'commission', value: 0 } : { ...venue.plan },
+      reason: status === 'rejected' ? pick(reasons) : null,
     };
     orders.push(o); return o;
   };
@@ -173,19 +172,33 @@ function buildSeed() {
   [[2, 'Kupac zvao: zadovoljan, pohvalio dostavu.'], [5, 'Zaboravljen sos. Sljedeći put dodati gratis.']].forEach(([i, text]) => { const o = recent[i]; if (o) o.notes = [{ text, at: o.history.at(-1).at + 20 * MIN }]; });
 
   // Loyalty cards follow from the visits above; a full card is used on the next visit.
-  const cards = [];
+  const cards = [], cardLog = [], luck = seededRandom(909);
+  /** A new card and lines of its log. `left` is the number of stamps after the change. */
+  const newCard = (v, at, d) => { const c = { id: 'k' + (cards.length + 1), no: Loyalty.newNo(luck, cards), secret: 'x' + Math.floor(luck() * 1e9).toString(36), venueId: v.id, customerId: null, name: '', phone: '', status: 'active', stamps: 0, visits: 0, redeemed: 0, saved: 0, lastAt: null, joined: at, ...d }; cards.push(c); return c; };
+  const line = (v, c, at, what, by, x = {}) => cardLog.push({ id: 'y' + cardLog.length, n: 0, venueId: v.id, card: c?.id || '', no: c?.no || '', at, what, by, ...(c ? { left: c.stamps } : {}), ...x });
   for (const v of active.filter(x => x.loyalty.active)) for (const o of orders) {
     const inside = o.type === 'dinein', done = inside ? o.paidAt : o.status === 'completed' && o.history.at(-1).at, food = round2(o.subtotal - (o.promoCut || 0));
     if (o.venueId !== v.id || !done || !o.customerId) continue;
     const r = v.loyalty; let c = cards.find(x => x.venueId === v.id && x.customerId === o.customerId);
     if (c && c.stamps >= r.goal && o.customerId !== 'c1' && worksFor(r.useIn, o.type)) { // the demo customer keeps a full card
       const dish = o.items.find(i => i.itemId === r.dishId), value = r.kind === 'percent' ? round2(food * r.value / 100) : r.kind === 'amount' ? Math.min(r.value, food) : dish ? dish.unit : 0;
-      if (value) { o.discount = value; o.total = round2(o.total - value); c.stamps -= r.goal; c.redeemed++; c.saved = round2(c.saved + value); }
+      if (value) { o.discount = value; o.total = round2(o.total - value); c.stamps -= r.goal; c.redeemed++; c.saved = round2(c.saved + value); line(v, c, done, 'reward', inside ? 'u' + (2 + Math.floor(luck() * 2)) : 'guest', { d: -r.goal, value, bill: o.id }); }
     }
     if (!worksFor(r.earnIn, o.type) || food < r.minSpend || c && startOfDay(c.lastAt) === startOfDay(done)) continue;
-    if (!c) cards.push(c = { venueId: v.id, customerId: o.customerId, stamps: 0, visits: 0, redeemed: 0, saved: 0, lastAt: null, joined: done });
-    c.stamps++; c.visits++; c.lastAt = done;
+    if (!c) { c = newCard(v, done, { customerId: o.customerId }); line(v, c, done, 'new', 'auto'); }
+    c.stamps++; c.visits++; c.lastAt = done; line(v, c, done, 'stamp', 'auto', { d: 1, bill: o.id, spent: food });
   }
+  // Printed cards of guests without the app: [venue, name, phone, opened days ago by worker, stamps: [days ago, hour, worker, bill number, amount]].
+  for (const [venueId, name, phone, opened, by, stamps] of CARD_SEED) {
+    const v = venues.find(x => x.id === venueId), c = newCard(v, addDays(today, -opened) + 13 * 60 * MIN, { name, phone }); line(v, c, c.joined, 'new', by);
+    for (const [days, hour, who, bill, spent] of stamps) { const at = addDays(today, -days) + hour * 60 * MIN; c.stamps++; c.visits++; line(v, c, at, 'manual', who, { d: 1, bill, spent, was: c.lastAt, ...(hour < 8 ? { late: true } : {}) }); c.lastAt = at; }
+  }
+  // Pizzeria Roma shows what the owner should notice: one worker, the same card, and tries that were refused.
+  const friend = cards.find(c => c.venueId === roma.id && c.phone === CARD_SEED[0][2]), lost = cards.find(c => c.venueId === roma.id && c.phone === CARD_SEED[1][2]), old = Loyalty.newNo(luck, cards);
+  for (const [days, hour, why, bill] of [[4, 21, 'loy.no.bill', 'R-2291'], [2, 22, 'loy.no.today', 'R-2350'], [1, 21.5, 'loy.no.bill', 'R-2350']]) line(roma, friend, addDays(today, -days) + hour * 60 * MIN, 'refused', 'u2', { why, bill, left: undefined });
+  lost.old = [old]; line(roma, lost, addDays(today, -6) + 12 * 60 * MIN, 'swap', 'u1', { was: Loyalty.show(old) });
+  line(roma, null, addDays(today, -30) + 9 * 60 * MIN, 'rules', 'u1', { why: '8 pečata, 10,00 KM, 10,00 KM popusta' });
+  cardLog.sort((a, b) => a.at - b.at); for (const v of venues) { let n = 0; for (const e of cardLog) if (e.venueId === v.id) e.n = ++n; v.logNo = n; }
 
   const reviews = [];
   for (const v of active) for (let i = 0; i < 4; i++) {
@@ -220,7 +233,7 @@ function buildSeed() {
   }
 
   return {
-    version: 10, lang: 'bs', seededOn: today, nextNumber: number + 1, customerId: 'c1', guest: newGuest(), businessVenueId: 'pizzeria-roma', sound: true,
+    version: 12, cardLog, invoices: [], invoiceNo: {}, visits: {}, log: [], planRequests: [], feedback: [], lang: 'bs', seededOn: today, nextNumber: number + 1, customerId: 'c1', guest: newGuest(), businessVenueId: 'pizzeria-roma', sound: true,
     cities: CITY_SEED.map(([id, name]) => ({ id, name, active: true })),
     types: TYPE_SEED.map(([id, name, nameEn, art]) => ({ id, name, nameEn, art, one: TYPE_ONE[id][0], oneEn: TYPE_ONE[id][1] })),
     cuisines: CUISINE_SEED.map(([id, name, nameEn]) => ({ id, name, nameEn })),
@@ -246,7 +259,8 @@ function buildSeed() {
     closings: {}, cards, table: null,
     calls: [{ id: 'w1', venueId: 'pizzeria-roma', tableId: 't9', kind: 'bill', at: now - 2 * MIN }], // guests asking for a waiter or the bill
     cart: { venueId: null, type: 'delivery', code: '', lines: [] },
-    settings: { freeMonths: 3, subscription: 17, commission: 12, dineCommission: 0, radius: 8, lateMinutes: 20, noShowLimit: 3, reviewVenues: true, english: true, demoClock: true, alertDays: 7,
-      ads: { days: [7, 14, 30], featured: [29, 49, 89], delivery: [19, 35, 59], deals: [19, 35, 59] }, messagePrices: [[1, 5], [5, 4.5], [10, 4], [25, 3.2], [50, 2.6], [100, 2]].map(([from, price]) => ({ from, price })) },
+    settings: { freeMonths: 3, packages: newPackages(), services: newServicePrices(), vat: { on: false, rate: 17 }, dueDays: 15,
+      company: { name: 'Klopa d.o.o.', address: 'Ulica primjera 1, 75000 Tuzla', jib: '4200000000000', vatNo: '', account: '000-000-00000000-00', bank: 'Banka (primjer)', email: 'racuni@klopa.example' }, radius: 8, lateMinutes: 20, noShowLimit: 3, reviewVenues: true, english: true, demoClock: true, alertsOn: true, alertDays: 7, alertCut: 10, guardWords: ['direktno kod nas', 'bez aplikacije'],
+      ads: { days: [7, 14, 30], featured: [29, 49, 89], delivery: [19, 35, 59], deals: [19, 35, 59], selling: { featured: true, delivery: true, deals: true }, slots: { featured: 6, delivery: 5, deals: 5 }, rows: ['delivery', 'deals', 'featured'], order: 'rotate', auto: false }, messagePrices: [[1, 5], [5, 4.5], [10, 4], [25, 3.2], [50, 2.6], [100, 2]].map(([from, price]) => ({ from, price })) },
   };
 }

@@ -15,6 +15,9 @@ const Messages = {
   left: v => v.status === 'active' && !v.adsBlocked ? v.messagesLeft : 0,
   /** How many of the people who got it ordered from the venue in the next 3 days. */
   ordered: m => new Set(state.orders.filter(o => o.venueId === m.venueId && m.to.includes(o.customerId) && o.createdAt > m.at && o.createdAt < m.at + 3 * DAY).map(o => o.customerId)).size,
+  /** Did this order follow from the message? A receiver who ordered in the next 3 days. */
+  led: (m, o) => o.venueId === m.venueId && m.to.includes(o.customerId) && o.createdAt > m.at && o.createdAt < m.at + 3 * DAY && !['rejected', 'cancelled'].includes(o.status),
+  sales: m => sum(state.orders.filter(o => Messages.led(m, o) && o.status === 'completed'), o => o.total),
   send(v, data) { const m = { id: newId('m'), venueId: v.id, at: Date.now(), ...data, to: this.audience(v, data.who).map(c => c.id), read: [] }; state.messages.push(m); v.messagesLeft--; return m; },
 };
 
@@ -32,15 +35,16 @@ const Feed = {
     const out = [], me = Customers.me();
     for (const o of Customers.mine()) if (o.history.at(-1).at > from) {
       const name = Venues.get(o.venueId)?.name || '', quick = !o.history.some(h => h.s === 'accepted');
+      const v = Venues.get(o.venueId), end = o.status === 'completed' ? o.history.at(-1).at + 60 * MIN : 0; if (end && v?.google.remind && v.google.link && Modules.on(v, 'google')) out.push({ id: o.id + 'g', at: end, cat: 'orders', ic: 'star', tone: 'amber', title: t('feed.rate', { n: name }), text: t('feed.rateText'), href: `#customer/rate/${o.venueId}` });
       for (const h of o.history) {
         const s = h.s === 'preparing' && quick ? 'accepted' : h.s; if (!['accepted', 'ready', 'delivering', 'completed', 'rejected', 'noshow'].includes(s) || s === 'ready' && o.type === 'delivery') continue;
         out.push({ id: o.id + s, at: h.at, cat: 'orders', ic: { rejected: 'x', noshow: 'x', completed: 'check', delivering: 'bike', ready: 'bag' }[s] || 'receipt', tone: s === 'rejected' || s === 'noshow' ? 'red' : 'green', title: s === 'completed' ? t('feed.done.' + o.type) : t('track.now.' + s + (s === 'ready' && o.type === 'dinein' ? 'Table' : '')), text: `${name}, ${o.id}${s === 'rejected' && o.reason ? `. ${Orders.reason(o)}` : ''}`, href: `#customer/order/${o.id}` });
       }
     }
     if (!me.id) return out;
-    for (const m of state.messages) if (m.to.includes(me.id)) { const v = Venues.get(m.venueId); if (v?.status === 'active') out.push({ id: m.id, at: m.at, cat: 'offers', venue: v, code: m.code, title: L(m, 'title'), text: L(m, 'text'), href: `#customer/venue/${v.id}`, message: m }); }
+    for (const m of state.messages) if (!m.hidden && m.to.includes(me.id)) { const v = Venues.get(m.venueId); if (v?.status === 'active') out.push({ id: m.id, at: m.at, cat: 'offers', venue: v, code: m.code, title: L(m, 'title'), text: L(m, 'text'), href: `#customer/venue/${v.id}`, message: m }); }
     for (const a of state.alerts) if (a.to.includes(me.id)) { const v = Venues.get(a.venueId), text = v?.status === 'active' && !me.muted.includes(v.id) && Alerts.text(v, a); if (text) out.push({ id: a.id, at: a.at, cat: 'offers', venue: v, title: t('alert.' + a.kind), text, href: `#customer/venue/${v.id}` }); }
-    for (const c of state.cards) { const v = Venues.get(c.venueId); if (c.customerId === me.id && v?.loyalty.active && c.stamps >= v.loyalty.goal) out.push({ id: 'card' + v.id, at: c.lastAt, cat: 'offers', ic: 'gift', tone: 'amber', title: t('feed.cardFull'), text: `${v.name}: ${Loyalty.rewardText(v)}`, href: `#customer/venue/${v.id}` }); }
+    for (const c of state.cards) { const v = Venues.get(c.venueId); if (c.customerId === me.id && c.status === 'active' && v?.loyalty.active && c.stamps >= v.loyalty.goal) out.push({ id: 'card' + v.id, at: c.lastAt, cat: 'offers', ic: 'gift', tone: 'amber', title: t('feed.cardFull'), text: `${v.name}: ${Loyalty.rewardText(v)}`, href: `#customer/venue/${v.id}` }); }
     for (const b of Bookings.mine()) {
       const text = `${Venues.get(b.venueId)?.name}: ${fmtWhen(b.at)}, ${plural(b.guests, 'guests')}${b.reason ? `. ${t('book.reason.' + b.reason)}` : ''}`, add = (id, at, key, ic, tone) => out.push({ id: b.id + id, at, cat: 'orders', ic, tone, title: t(key), text, href: '#customer/orders' });
       if (b.status === 'confirmed' && b.answeredAt) add('y', b.answeredAt, 'feed.bookYes', 'calendar', 'green'); else if (['declined', 'cancelled'].includes(b.status) && b.by === 'venue') add('n', b.answeredAt, 'feed.bookNo', 'x', 'red');
@@ -64,8 +68,12 @@ const Feed = {
       if (b.status === 'cancelled' && b.by === 'guest' && b.answeredAt > from) out.push({ id: b.id + 'x', at: b.answeredAt, cat: 'guests', ic: 'x', tone: 'red', title: t('feed.bookOff'), text, href: '#business/reservations' });
     }
     for (const r of state.reviews) if (r.venueId === v.id && r.at > from) out.push({ id: r.id, at: r.at, cat: 'guests', ic: 'star', tone: r.stars < 4 ? 'red' : 'amber', title: t('feed.review', { n: r.stars }), text: `${r.name}${r.text ? `: ${r.text}` : ''}`, href: '#business/reviews' });
+    for (const x of state.feedback) if (x.venueId === v.id && x.at > from) out.push({ id: x.id, at: x.at, cat: 'guests', ic: 'edit', tone: 'amber', title: t('feed.feedback'), text: x.text, href: '#business/google' });
+    for (const a of Loyalty.alerts(v)) if (a.at > from) out.push({ id: a.id, at: a.at, cat: 'guests', ic: 'flag', tone: 'red', title: t('feed.loyalty'), text: t('loy.alert.' + a.kind, { w: Staff.name(v, a.by), n: a.n }), href: '#business/loyalty' });
+    for (const i of Crm.invoices(v)) if (i.sentAt > from) out.push({ id: i.id, at: i.sentAt, cat: 'messages', ic: 'receipt', tone: 'blue', title: t('feed.invoice', { n: i.no }), text: `${monthName(i.month)}, ${km(Billing.sum(i).total)}`, href: `#business/invoice/${i.id}` });
+    for (const r of state.planRequests) if (r.venueId === v.id && r.answeredAt > from) out.push({ id: r.id, at: r.answeredAt, cat: 'messages', ic: 'tags', tone: r.status === 'approved' ? 'green' : 'red', title: t('feed.ask.' + r.status), text: Asks.text(r), href: '#business/billing' });
     for (const c of state.complaints) if (c.venueId === v.id && c.at > from) out.push({ id: c.id, at: c.at, cat: 'guests', ic: 'flag', tone: 'red', title: t('feed.complaint'), text: `${c.orderId}. ${c.text}`, act: 'orderDetail', ref: c.orderId });
-    for (const r of state.promoRequests) if (r.venueId === v.id && r.kind !== 'messages' && r.answeredAt > from) out.push({ id: r.id, at: r.answeredAt, cat: 'messages', ic: 'megaphone', tone: r.status === 'approved' ? 'green' : 'red', title: t('feed.promo.' + r.status), text: `${t('mkt.kind.' + r.kind)}: ${Marketing.what(r)}`, href: '#business/marketing' });
+    for (const r of state.promoRequests) if (r.venueId === v.id && r.kind !== 'messages' && r.answeredAt > from) out.push({ id: r.id, at: r.answeredAt, cat: 'messages', ic: 'megaphone', tone: r.status === 'approved' ? 'green' : 'red', title: t('feed.promo.' + r.status), text: `${t('mkt.kind.' + r.kind)}: ${Marketing.what(r)}${r.reason ? `. ${r.reason}` : ''}`, href: '#business/marketing' });
     for (const a of state.alerts) if (a.venueId === v.id && a.at > from) out.push({ id: a.id, at: a.at, cat: 'messages', ic: 'heart', tone: 'green', title: t('feed.alert'), text: `${t('alert.' + a.kind)}: ${plural(a.to.length, 'customers')}`, href: '#business/marketing' });
     for (const x of state.abuse) if (x.venueId === v.id && x.answeredAt > from && x.status !== 'ignored') out.push({ id: x.id, at: x.answeredAt, cat: 'messages', ic: 'flag', tone: 'red', title: t('feed.abuse.' + x.status), text: `${t('guard.kind.' + x.kind)}: „${x.text}“`, href: '#business/marketing' });
     for (const m of Messages.of(v)) if (m.at > from) out.push({ id: m.id, at: m.at, cat: 'messages', ic: 'send', tone: 'blue', title: t('feed.sent', { n: plural(m.to.length, 'customers') }), text: L(m, 'title'), href: '#business/messages' });
@@ -73,7 +81,9 @@ const Feed = {
   },
   admin(from) {
     const out = [], name = id => Venues.get(id)?.name || '';
-    for (const v of state.venues) if (v.joined > from) out.push({ id: v.id, at: v.joined, cat: 'venues', ic: 'store', tone: 'green', title: t('adm.newVenue'), text: `${v.name}, ${Venues.cityName(v)}`, href: '#admin/venues' });
+    for (const v of state.venues) if (v.joined > from) out.push({ id: v.id, at: v.joined, cat: 'venues', ic: 'store', tone: 'green', title: t('adm.newVenue'), text: `${v.name}, ${Venues.cityName(v)}`, href: `#admin/venue/${v.id}` });
+    for (const r of state.planRequests) if (r.at > from) out.push({ id: r.id, at: r.at, cat: 'venues', ic: 'tags', tone: 'amber', title: t('feed.planAsk'), text: `${name(r.venueId)}: ${Asks.text(r)}`, href: `#admin/venue/${encodeURIComponent(r.venueId + '~package')}` });
+    for (const v of state.venues) if (v.crm.remind?.at > from && v.crm.remind.at < Date.now()) out.push({ id: v.id + 'rem', at: v.crm.remind.at, cat: 'venues', ic: 'bell', tone: 'amber', title: t('feed.remind', { n: v.name }), text: v.crm.remind.text, href: `#admin/venue/${encodeURIComponent(v.id + '~crm')}` });
     for (const r of state.promoRequests) if (r.at > from && r.status === 'pending') out.push({ id: r.id, at: r.at, cat: 'venues', ic: 'megaphone', tone: 'amber', title: t('adm.promoAsk'), text: `${name(r.venueId)}, ${t('mkt.kind.' + r.kind)}, ${km(r.price)}`, href: '#admin/marketing' });
     for (const r of state.promoRequests) if (r.at > from && r.kind === 'messages') out.push({ id: r.id, at: r.at, cat: 'messages', ic: 'cash', tone: 'green', title: t('feed.bought'), text: `${name(r.venueId)}, ${Marketing.what(r)}, ${km(r.price)}`, href: '#admin/marketing' });
     for (const x of state.abuse) if (x.at > from) out.push({ id: x.id, at: x.at, cat: 'venues', ic: 'flag', tone: 'red', title: t('feed.abuse'), text: `${name(x.venueId)}, ${t('guard.kind.' + x.kind)}: „${x.text}“`, href: '#admin/marketing' });

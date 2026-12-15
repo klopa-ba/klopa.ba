@@ -3,31 +3,40 @@
 
 /* ---------------- Modules ----------------
    `page` = page in the Business menu, hidden while the module is off.
-   `setup` = that page stays reachable from Moduli while the module is off, so it can be prepared first. */
+   `setup` = that page stays reachable from Moduli while the module is off, so it can be prepared first.
+   `sub` = the service from the subscription it belongs to; without it the module is there for every venue. `flag` = switched with a field of the venue, not with v.off. */
 const MODULES = [
-  { id: 'delivery', group: 'guests', icon: 'bike', label: 'type.delivery', page: 'delivery', setup: true, service: true },
-  { id: 'pickup', group: 'guests', icon: 'bag', label: 'type.pickup', service: true },
-  { id: 'tables', group: 'guests', icon: 'table', label: 'biz.tables', page: 'tables', setup: true, service: true },
-  { id: 'reservations', group: 'guests', icon: 'calendar', label: 'biz.reservations', page: 'reservations', setup: true, service: true },
-  { id: 'loyalty', group: 'grow', icon: 'gift', label: 'biz.loyalty', page: 'loyalty', setup: true },
-  { id: 'promotions', group: 'grow', icon: 'percent', label: 'biz.promotions', page: 'promotions' },
+  { id: 'delivery', sub: 'orders', flag: true, group: 'guests', icon: 'bike', label: 'type.delivery', page: 'delivery', setup: true },
+  { id: 'pickup', sub: 'orders', flag: true, group: 'guests', icon: 'bag', label: 'type.pickup' },
+  { id: 'tables', sub: 'tables', flag: true, group: 'guests', icon: 'table', label: 'biz.tables', page: 'tables', setup: true },
+  { id: 'reservations', sub: 'reservations', flag: true, group: 'guests', icon: 'calendar', label: 'biz.reservations', page: 'reservations', setup: true },
+  { id: 'daily', sub: 'menu', group: 'menu', icon: 'clock', label: 'biz.daily', page: 'daily', setup: true },
+  { id: 'languages', sub: 'languages', group: 'menu', icon: 'globe', label: 'biz.languages', page: 'languages', setup: true },
+  { id: 'google', sub: 'reviews', group: 'grow', icon: 'star', label: 'biz.google', page: 'google', setup: true },
+  { id: 'loyalty', sub: 'loyalty', flag: true, group: 'grow', icon: 'gift', label: 'biz.loyalty', page: 'loyalty', setup: true },
+  { id: 'promotions', sub: 'campaigns', group: 'grow', icon: 'percent', label: 'biz.promotions', page: 'promotions' },
   { id: 'marketing', group: 'grow', icon: 'megaphone', label: 'mkt.title', page: 'marketing' },
   { id: 'messages', group: 'grow', icon: 'send', label: 'msg.title', page: 'messages' },
-  { id: 'reports', group: 'money', icon: 'chart', label: 'biz.reports', page: 'reports' },
+  { id: 'reports', sub: 'reports', group: 'money', icon: 'chart', label: 'biz.reports', page: 'reports' },
   { id: 'cash', group: 'money', icon: 'cash', label: 'biz.cash', page: 'cash' },
 ];
-const MODULE_GROUPS = ['guests', 'grow', 'money'];
+const MODULE_GROUPS = ['menu', 'guests', 'grow', 'money'];
 const Modules = {
-  on(v, id) {
+  get: id => MODULES.find(m => m.id === id),
+  /** The switch of the venue, without looking at the subscription. */
+  flag(v, id) {
     if (id === 'delivery' || id === 'pickup') return v[id];
     return id === 'tables' ? v.dineIn : id === 'reservations' ? v.booking.on : id === 'loyalty' ? v.loyalty.active : !v.off.includes(id);
   },
+  /** Is the service in the venue's subscription? */
+  paid(v, id) { const m = this.get(id); return !m?.sub || Subs.has(v, m.sub); },
+  on(v, id) { return this.flag(v, id) && this.paid(v, id); },
   /** Why a module cannot be switched off now, as a text key; empty when it can. */
   problem(v, id) {
-    if (MODULES.find(m => m.id === id).service && !MODULES.some(m => m.service && m.id !== id && this.on(v, m.id))) return 'set.oneService';
     return id === 'tables' && v.tables.some(x => Tables.orders(v, x).length) ? 'mod.tablesBusy' : '';
   },
   set(v, id, on) {
+    if (this.flag(v, id) === on) return;
     if (id === 'delivery' || id === 'pickup') v[id] = on; else if (id === 'tables') v.dineIn = on; else if (id === 'reservations') v.booking.on = on; else if (id === 'loyalty') v.loyalty.active = on;
     else v.off = on ? v.off.filter(x => x !== id) : [...v.off, id];
   },
@@ -38,8 +47,8 @@ const Modules = {
 };
 
 /* ---------------- Table reservations ---------------- */
-/** auto = confirm at once; seats = guests with a reservation at the same time; hold = minutes a table is kept; max = guests in one reservation; lead = minutes before arrival. */
-const newBooking = (d = {}) => ({ on: false, auto: true, seats: 20, hold: 120, max: 8, lead: 60, ...d });
+/** auto = confirm at once; email, sms = how the guest is told besides the notification in the app; seats = guests with a reservation at the same time; hold = minutes a table is kept; max = guests in one reservation; lead = minutes before arrival. */
+const newBooking = (d = {}) => ({ on: false, auto: true, email: true, sms: false, seats: 20, hold: 120, max: 8, lead: 60, ...d });
 const BOOKING_DAYS = 30, BOOKING_STEP = 30;
 const BOOKING_REASONS = ['full', 'closed', 'other'];
 const BOOKING_TONE = { pending: 'amber', confirmed: 'green', seated: 'blue', declined: 'red', cancelled: '', noshow: 'red', done: '', expired: '' };
@@ -82,9 +91,11 @@ const Bookings = {
   pickTable(v, b, list) { return this.tables(v, b, list).filter(x => x.seats >= b.guests).sort((x, y) => x.seats - y.seats)[0]?.id || null; },
   add(v, data, staff = false) {
     const now = Date.now(), ok = staff || v.booking.auto, b = { id: newId('r'), venueId: v.id, customerId: null, note: '', ...data, source: staff ? 'staff' : 'app', status: ok ? 'confirmed' : 'pending', createdAt: now, answeredAt: ok ? now : 0 };
-    b.tableId = this.pickTable(v, b); state.bookings.push(b); return b;
+    b.tableId = this.pickTable(v, b); state.bookings.push(b); this.tell(b); return b;
   },
-  set(b, status, extra = {}) { Object.assign(b, { status, answeredAt: Date.now() }, extra); },
+  set(b, status, extra = {}) { Object.assign(b, { status, answeredAt: Date.now() }, extra); this.tell(b); },
+  /** Confirmation or refusal by email and SMS. In the demo it is only written down, nothing is sent. */
+  tell(b) { const v = Venues.get(b.venueId); if (b.by !== 'guest' && ['confirmed', 'declined', 'cancelled'].includes(b.status)) b.told = [v.booking.email && byId(state.customers, b.customerId)?.email ? 'email' : '', v.booking.sms && b.phone ? 'sms' : ''].filter(Boolean); },
   /** A reservation for this table that starts in the next three hours or should have just started. */
   next(v, table) { const now = Date.now(); return this.of(v).find(b => b.tableId === table.id && b.status === 'confirmed' && b.at > now - 30 * MIN && b.at < now + 180 * MIN); },
 };

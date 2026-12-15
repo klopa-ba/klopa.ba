@@ -75,6 +75,7 @@ function art(spec, cls = '') {
 
 /* Line icons, 24 x 24 */
 const ICONS = {
+  globe: '<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c2.500 2.500 3.500 5.300 3.500 8.500s-1 6-3.500 8.500c-2.500-2.500-3.500-5.300-3.500-8.500s1-6 3.500-8.500Z"/>', file: '<path d="M6 3.500h8l4.500 4.500v12.500H6zM14 3.500V8h4.500M9 12.500h6M9 16h6"/>', printer: '<path d="M7 8.500v-5h10v5M7 17H4.500V8.500h15V17H17"/><rect x="7" y="14" width="10" height="6.500"/>',
   calendar: '<rect x="3.500" y="5" width="17" height="15.500" rx="2.500"/><path d="M3.500 10h17M8 2.800V7M16 2.800V7M8.500 14.500l2.300 2.300 4.200-4.300"/>', modules: '<rect x="2.500" y="4" width="19" height="7" rx="3.500"/><circle cx="18" cy="7.500" r="1.200"/><rect x="2.500" y="13.500" width="19" height="7" rx="3.500"/><circle cx="6" cy="17" r="1.200"/>',
   home: '<path d="m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>', search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
   pin: '<path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="9" r="2.5"/>', cart: '<path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/>',

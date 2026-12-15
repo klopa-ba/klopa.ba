@@ -11,6 +11,7 @@ Double-click `index.html`. It needs no installation and works offline. Use a cur
 - The dark bar at the top switches between the three views.
 - **Resetuj demo** returns everything to the starting state. Do this before every presentation.
 - `index.html?venue=pizzeria-roma` opens one venue directly. The other addresses are the `id` values in `js/data/venues.js`.
+- Add `&daily=1` for the daily offer, `&rate=1` for the review page, or `&lang=de` for the menu in German (`tr` for Turkish, `en` for English).
 - `index.html?venue=pizzeria-roma&t=CODE` is the address inside a table's QR code. It opens the menu for that table.
 - **BS / EN** changes the language.
 - Orders and changes are saved in the browser. Two windows of the same browser stay in sync, so you can show the customer in one and the business in the other.
@@ -52,9 +53,13 @@ Between 21:00 and 9:00 the venues behave as if it were 12:30, so an evening pres
 3. Add a dish worth at least 10 KM, open the cart and click **Pošalji konobaru**. No address, no phone number.
 4. Back in **Objekat**, the order is marked **Sto 5**. Accept it and move it to **Posluženo**.
 5. In **Stolovi**, open table 5 and click **Naplaćeno, oslobodi sto**. Amra's loyalty card goes from 7 to 8 stamps.
-6. Open **Vjernost gostiju** to show the rules and the most loyal guests. Choose where guests earn stamps and where they use the reward: **Online**, **U objektu** or both.
+6. Open **Vjernost gostiju**. Every guest has a card with its own number. Open a card to see its history, replace a lost number, block it or remove it.
+7. Click **Upiši pečat**. The waiter needs the bill number, the code from the guest's phone and their own PIN (the yellow DEMO line shows both). Try the same bill twice: it is refused.
+   *"A waiter cannot give stamps to friends: no guest, no code, no stamp."*
+8. Open **Dnevnik**. It shows who did what and when, and nobody can delete it. At the top are three things worth checking: one waiter gave the same card 5 stamps.
+9. Open **Pravila** to choose where guests earn stamps and where they use the reward: **Online**, **U objektu** or both.
    *"Stamps for online orders, reward only in the venue: that brings delivery customers through the door."*
-7. As Amra, open **Kafe Panonika**. The card is full, so put a cheesecake in the cart and tick **Iskoristi nagradu**.
+10. As Amra, open **Kafe Panonika**. The card is full, so put a cheesecake in the cart and tick **Iskoristi nagradu**.
 
 ### 4. Zones and order history, 2.5 minutes
 
@@ -85,7 +90,7 @@ Between 21:00 and 9:00 the venues behave as if it were 12:30, so an evening pres
 1. In **Kupac**, open **Pizzeria Roma** and click **Izaberi vrijeme**. Choose guests, day and time, then send the request.
 2. In **Objekat → Rezervacije**, the request waits at the top. Click **Potvrdi**. The guest gets a notification.
    *"No phone calls. The table, the time and the number of guests are in one list."*
-3. Open **Moduli** and switch something off, for example **Dostava**. It disappears from the menu on the left and from the customer page. Switch it back on.
+3. In **Admin → Objekti**, open **Pizzeria Roma**, then **Moduli**, and switch something off, for example **Dostava**. It disappears from the venue's menu and from the customer page. Switch it back on.
    *"Every venue uses only what it needs."*
 
 ### 8. Reports, 1 minute
@@ -94,42 +99,79 @@ Between 21:00 and 9:00 the venues behave as if it were 12:30, so an evening pres
 2. Point out the sentence at the top, the sales by service and the busiest hours.
 3. Filter by **Za stolom**, then click **Preuzmi za Excel**.
 
-### 9. Admin, 1.5 minutes
+### 9. Daily offer, languages and reviews, 1.5 minutes
+
+1. In **Objekat → Dnevna ponuda**, add a dish for today with its own price. Show the QR card and open the page as a guest.
+2. Open **Jezici menija**, then the German QR code. As a guest, switch the menu between **Bosanski**, **English**, **Deutsch** and **Türkçe**.
+3. Open **Google recenzije**: the card, the reminder after an order and the private messages from guests.
+   *"Every guest can leave a Google review or write to the owner. We never hide one from the other."*
+
+### 10. Admin: packages, invoices and CRM, 2.5 minutes
+
+1. Click **Admin** and open **Objekti**. New registrations and package requests are at the top. Approve **Vrbas Grill: Paket Sve**.
+2. Open **Vrbas Grill → Paket i računi**. The new package is charged from today, the old one until the end of the month.
+   *"The owner can ask in the app, or just call us, and we turn it on here."*
+3. Click **Podaci** and **Meni**: everything about the venue can be edited for the owner.
+4. In **Pregled**, show what the venue used this month. In **Bilješke i historija**, add a note and a reminder.
+5. Open **Računi**, choose last month and click **Pripremi račune**. Open one, add a discount, then click **Pošalji** and **Označi plaćeno**.
+6. In **Paketi i cijene**, show that every price can be changed. In **Postavke platforme**, switch **PDV** on and off.
+
+### 11. Admin: marketing and customers, 2.5 minutes
 
 1. Click **Admin**. The order you just completed is part of the totals.
-   *"Every venue gets 3 months free and then pays a small monthly price. We earn from marketing."*
+   *"Every venue gets 3 months free and then pays a small monthly price, without commission. We earn from marketing."*
 2. Open **Objekti** and approve **Vegeteka**. Its 3 free months start now.
-3. Open **Marketing** and approve the request of **Buregdžinica Kod Mehe**. The venue appears in the free delivery row on the customer home page. Below, **Prodaja poruka** shows which venues bought messages and how many they have left.
-4. In the same place, show the attempts to advertise past Klopa: a phone number in a text and a false old price. Click **Upozori** or **Zaustavi marketing**.
-5. Open **Kupci** and show the customers with several orders they never picked up. They can be blocked, which is the main protection in a cash-only system.
+3. Open **Marketing**. **Pregled** shows the income, and how many people saw, opened and ordered from every paid place. Below are the campaigns that end soon and the venues that never advertised.
+4. In **Zahtjevi**, approve the request of **Buregdžinica Kod Mehe**. The venue appears in the free delivery row on the customer home page.
+5. In **Kampanje**, show the list and the **Plan** for six weeks. Click **Nova kampanja** to give a venue a place yourself; price 0 is a gift.
+6. In **Postavke**, show the prices, the number of places per city and the order of the rows.
+7. In **Zaštita**, show the attempts to advertise past Klopa: a phone number in a text and a false old price. Click **Upozori** or **Zaustavi marketing**.
+8. Open **Kupci** and show the customers with several orders they never picked up. They can be blocked, which is the main protection in a cash-only system.
 
 **If something goes wrong:** click **Resetuj demo** and start again.
 
 ## Rules worth knowing
 
 - **Order steps:** switching between 3 steps and all steps never loses an order. Orders in progress show up in the matching column.
-- **Modules:** in Moduli a venue switches on or off delivery, pickup, tables, reservations, loyalty, offers and codes, promotion, messages, reports and cash. A module that is off leaves the menu and the customer page, but its data is kept. Delivery, pickup, tables or reservations: at least one stays on. Tables cannot be switched off while a table has an open bill.
-- **Reservations:** the venue sets how many guests can have a reservation at the same time, the biggest group, how long a table is kept and how late a guest can reserve. They are confirmed at once or by staff. Times follow the opening hours, up to 30 days ahead. If the venue has tables, the smallest free one that fits is suggested. A guest needs a profile and can have one reservation per venue per day; staff can enter phone reservations for anyone. Switching the module off stops new reservations, and those already made stay valid.
+- **Packages:** Start (17 KM), Prodaja (59 KM) and Sve (99 KM), or only the digital menu (9 KM) with single services. All prices and contents are in Admin → Paketi i cijene. A new price applies to new subscriptions; venues that already pay keep theirs. Admin can also agree on a special price with one venue.
+- **Changing a package:** the new one is charged from that day and the old one until the end of the month, so for those days both are charged. A change made by mistake can be undone the same day at no cost. Days are counted exactly, for example 17 of 31.
+- **Free months:** 3 months from the day of approval. Only the subscription is free; marketing and messages are always charged.
+- **Who can change it:** a venue sends a request from **Paket i računi**, and Admin approves it. Admin can also change it directly.
+- **When a service ends**, its pages and its part of the customer page stop working. The data is kept.
+- **Invoices** are prepared for a finished month: subscription, places on the home page and messages. A draft can get an extra line or a discount. The number, date, VAT rate and company details are fixed when it is sent. Sent invoices cannot be edited. It is not a fiscal receipt; check the final form with an accountant.
+- **VAT** is off at the start. The switch is in Admin → Postavke platforme. Prices are without VAT.
+- **Suspending a venue** hides it at once. The subscription is charged until the end of the month.
+- **Daily offer:** a dish for certain weekdays appears only on those days and can be ordered like any other dish.
+- **Menu languages:** German and Turkish. The automatic translation in the demo uses a small dictionary (`js/data/translations.js`). A real version needs a translation service. Fields without a translation appear in English.
+- **Google reviews:** every guest sees both the Google link and the private message, because Google forbids sending only happy guests to leave a review. The demo does not open a real Google page.
+- **Promotion results** in the reports are estimates: orders that follow a click on a paid row, a message in the last 3 days or a promo code.
+- **Visits** are counted as numbers per day, without any data about the person.
+- **Modules:** only Admin switches services on or off, on the page of the venue under Moduli. The venue sees what it has in **Paket i računi** and can ask for a change there. The switch "Primamo narudžbe" stays with the venue. A module that is off leaves the menu and the customer page, but its data is kept. Without delivery, pickup and tables the venue is a digital menu only. Tables cannot be switched off while a table has an open bill.
+- **Reservations:** the venue sets how many guests can have a reservation at the same time, the biggest group, how long a table is kept and how late a guest can reserve. They are confirmed at once or by staff; the guest is told in the app, and by email and SMS if the venue chooses (not really sent in the demo). Times follow the opening hours, up to 30 days ahead. If the venue has tables, the smallest free one that fits is suggested. A guest needs a profile and can have one reservation per venue per day; staff can enter phone reservations for anyone. Switching the module off stops new reservations, and those already made stay valid.
 - **Delivery zones** are numbers 1, 2 and 3, painted on the map. Each has its own price, minimum order, ride time and free delivery limit. The longest distance is set in Admin → Postavke platforme.
 - **The maps are simplified drawings**, not street maps, so the demo works offline.
 - **Sign-in** is a demo: it does not contact Google and sends no email. A real version needs a Google client ID and a server that sends and checks the codes.
-- **Messages to customers** reach only people who switched offers on and did not mute the venue. A venue buys from 1 to 1000 messages at once; the more it buys, the less one costs. It can send straight away, as often as it wants, and messages do not expire. One sending uses one message, however many customers get it. The price goes on the monthly bill. Admin sets the price list in Postavke platforme.
-- **Price for venues:** 3 months free from the day of approval, then 17 KM a month (about 10 US dollars) and no commission. Both numbers are in Admin → Postavke platforme. Commission is still possible for a single venue, if you agree on it.
-- **Marketing is paid:** the rows on the home page, the featured place and offer badges in the venue list need approval from Admin. Messages do not. On its own page a venue shows its offers for free. A venue can buy a row only for an offer it really has. The first place in a row changes every day.
-- **Favourite venues:** when a venue starts free delivery or a discount of at least 10 %, customers who have it as a favourite get a notification. Klopa writes the text from the menu and sends at most one alert per venue in 7 days. Customers can mute a venue.
-- **No advertising past Klopa:** phone numbers, links, emails and social networks are stopped in descriptions, dishes, messages and replies. Names cannot contain words such as *akcija* or *popust*. The old price of a reduced dish must be a price it really had; after a price rise the lower price counts for 30 days. Admin sees every attempt and can warn the venue or stop its marketing. The word list is `Guard` in `js/core/marketing.js`. It does not read text inside photos.
+- **Messages to customers** reach only people who switched offers on and did not mute the venue. A venue buys from 1 to 1000 messages at once; the more it buys, the less one costs. It can send straight away, as often as it wants, and messages do not expire. One sending uses one message, however many customers get it. The price goes on the monthly bill. Admin sets the price list in Paketi i cijene.
+- **Marketing is paid:** the rows on the home page, the featured place and offer badges in the venue list need approval from Admin. Messages do not. On its own page a venue shows its offers for free. A venue can buy a row only for an offer it really has. The first place in a row changes every day, unless Admin chooses another order.
+- **Campaigns:** every approved place is a campaign with a start, an end and a price. Each city has a limited number of places in a row; when it is full, the next campaign starts when a place is free. A pause moves the end by the same time. Admin can create, change, pause and stop campaigns, switch a place off for sale, and let requests be approved automatically. What was approved stays on the bill.
+- **Views and clicks:** a place counts as seen once per visit of the home page. An order belongs to a place when the customer opened the venue from it.
+- **Favourite venues:** when a venue starts free delivery or a discount of at least 10 % (Admin can change it or switch the alerts off), customers who have it as a favourite get a notification. Klopa writes the text from the menu and sends at most one alert per venue in 7 days. Customers can mute a venue.
+- **No advertising past Klopa:** phone numbers, links, emails and social networks are stopped in descriptions, dishes, messages and replies. Names cannot contain words such as *akcija* or *popust*. The old price of a reduced dish must be a price it really had; after a price rise the lower price counts for 30 days. Admin sees every attempt and can warn the venue or stop its marketing. Admin can add blocked words in Marketing → Zaštita; the fixed list is `Guard` in `js/core/marketing.js`. Admin can also hide a message that was already sent. It does not read text inside photos.
 - **Notifications** are shown inside the app. The timeline covers 14 days for venues and Admin and 30 days for customers.
 - **Saved addresses** belong to a city. In the cart the customer sees only the addresses in the venue's city.
 - **Guests without a profile** can order only in the venue: at the table with the QR code, or through staff. Staff can also enter phone orders for them. Their orders stay on that device and move to the profile if they create one or sign in. Only guests with a profile collect stamps.
 - **Promotions** work online, in the venue or both. The venue sets this for each promo code, reduced dish and message. Free delivery is always online. Offers for the venue only are also shown online, to bring people in.
-- **Promo codes** are paid for by the venue and lower the amount on which commission is calculated.
+- **Promo codes** are paid for by the venue. A code can be limited to guests with a loyalty card.
 - **Drive time** is shown only to the venue. It is an estimate from the pin: the straight line plus a third, at 25 km/h, plus two minutes to park. It is not live traffic. The time promised to the customer still uses the ride time of the zone.
 - **Declining** is possible until the food is ready.
-- **Orders entered by staff** carry no commission and skip the **Nova** step.
+- **Orders entered by staff** skip the **Nova** step.
 - **Waiting limits** for tables and pickup are set in Postavke objekta. For delivery the limit is the prep time plus the ride to the zone.
 - **Orders at the table:** the guest pays at the end. The money counts in **Blagajna** once staff settle the table.
-- **Commission at the table** is a separate setting in Admin → Postavke platforme. It starts at 0 % and matters only for venues on commission.
-- **Loyalty:** the venue sets two things separately: where stamps are earned and where the reward is used (online, in the venue or both). At the table a stamp is added when staff settle the bill, online when the order is delivered or picked up. There is at most one stamp per guest per day, above the minimum amount without delivery. Staff can also add a stamp by phone number.
+- **Loyalty:** the venue sets two things separately: where stamps are earned and where the reward is used (online, in the venue or both). At the table a stamp is added when staff settle the bill, online when the order is delivered or picked up. There is at most one stamp per guest per day, above the minimum amount without delivery.
+- **Loyalty cards:** every card has a random number with a check digit, so numbers cannot be guessed in order and a typing mistake finds nobody. A guest with a profile sees the card in the app with a code that changes every minute. A guest without one gets a printed card with a QR code.
+- **Stamps by hand:** they need the card number, the bill number, the guest's code and the worker's PIN. One bill gives one stamp, one card gets one stamp per day, a worker has a daily limit and cannot use a card with their own phone number. Rewards at the table also need a PIN. The owner can switch off the code and the bill number in Pravila.
+- **Workers:** the waiter opens cards and gives stamps and rewards. Only the owner corrects, blocks, replaces and removes cards, reverses entries, and changes workers and rules. After 5 wrong PINs the entry is locked for 2 minutes. Admin needs no PIN and is written in the log as Klopa.
+- **Activity log:** entries are numbered, cannot be deleted and include refused tries. A mistake is reversed with a new entry. The owner is warned about 3 or more manual stamps on one card by one worker, 3 refused tries, stamps outside opening hours, wrong PINs, and rewards from stamps of a single worker. The limits are in `Loyalty.alerts` in `js/core/loyalty.js`.
 - **Reward online:** the customer ticks it in the cart. It never covers the delivery fee. If the order is declined or cancelled, the stamps go back to the card; if the customer does not pick it up, they do not.
 - **Reports** end yesterday, because today is not finished. Each period is compared with the one before it, and yesterday with the same day last week.
 - **Scanning with a real phone:** the code works, but there is no server, so an order placed on a phone stays on that phone. In a presentation, use **Otvori meni kao gost**. When the page is opened by double-clicking, the codes point to `klopa.ba`.
@@ -149,6 +191,8 @@ css/
   feed.css              Notifications, messages, account picture
   marketing.css         Home page rows, marketing pages
   modules.css           Modules page, reservations
+  loyalty.css           Loyalty cards, activity log, PIN fields, Admin marketing
+  plans.css             Packages, invoices, venue page in Admin, languages, daily offer
 img/                    Logo and app icon
 js/
   data/
@@ -156,6 +200,8 @@ js/
     maps.js             Simplified city maps and venue positions
     dishes.js           Dishes, allergens, options, labels, ingredients
     seed.js             Builds the starting state and 60 days of orders
+    business.js         Demo packages, contacts, notes, invoices, daily dishes
+    translations.js     Dictionary for German and Turkish
     texts.js            All interface texts in Bosnian and English
   core/
     i18n.js             Language, KM amounts, dates
@@ -164,13 +210,16 @@ js/
     qr.js               Draws QR codes, works offline
     store.js            Saving in the browser, reset, sync between windows
     domain.js           Rules: opening hours, cart, order statuses, statistics
-    marketing.js        Paid places, plans, favourite alerts, checks against free advertising
-    modules.js          Modules a venue can switch off, rules for reservations
+    loyalty.js          Loyalty cards, workers with a PIN, activity log, warnings
+    marketing.js        Paid places and campaigns, favourite alerts, checks against free advertising
+    modules.js          Modules that can be switched off, rules for reservations
+    plans.js            Services, packages, invoices, visit counters, venue history
+    services.js         Daily offer, menu languages, result of promotion
     ui.js               Shared interface parts
     feed.js             Notifications, rules for messages to customers, account picture
-  customer/             signin.js, addresses.js, browse.js, ordering.js, dinein.js, booking.js, account.js
-  business/             orders.js, entry.js, history.js, tables.js, menu.js, delivery.js, offers.js, marketing.js, messages.js, reports.js, loyalty.js, manage.js, reservations.js, modules.js
-  admin/                dashboard.js, manage.js, marketing.js
+  customer/             signin.js, addresses.js, browse.js, ordering.js, dinein.js, booking.js, account.js, extras.js
+  business/             orders.js, entry.js, history.js, tables.js, menu.js, delivery.js, offers.js, marketing.js, messages.js, reports.js, loyalty.js, manage.js, reservations.js, billing.js, extras.js, modules.js
+  admin/                dashboard.js, shops.js, invoices.js, manage.js, marketing.js
   app.js                Navigation, events and start-up
 ```
 
@@ -188,15 +237,19 @@ js/
 | City maps, where venues are | `js/data/maps.js` |
 | Zone prices | `zones` in `VENUE_SEED`, `js/data/venues.js` |
 | Promo codes, free delivery, messages in the demo | `OFFER_SEED` in `js/data/venues.js` |
-| Paid places in the demo | `AD_SEED` in `js/data/venues.js` |
+| Paid places in the demo | `promoRequests` in `js/data/seed.js` and `buy` in `js/data/business.js` |
+| Workers, PINs and printed loyalty cards in the demo | `STAFF_SEED`, `CARD_SEED` in `js/data/venues.js` |
+| Prices and limits of paid places | Admin → Marketing → Postavke |
 | Any interface text | `js/data/texts.js` |
-| Free months, monthly price, marketing prices | Admin → Postavke platforme, or `settings` in `js/data/seed.js` |
+| Packages, prices, free months | Admin → Paketi i cijene, or `newPackages` and `newServicePrices` in `js/core/plans.js` |
+| Your company, bank account, VAT | Admin → Postavke platforme, or `settings` in `js/data/seed.js` |
+| Packages, notes and daily dishes in the demo | `js/data/business.js` |
 
 After changing a data file, click **Resetuj demo** to load it.
 
 ## From demo to real product
 
 - **Data:** pages read and write only through `state` and `Store`. A real version replaces `js/core/store.js` with calls to a server.
-- **Rules:** prices, minimum order, statuses and commission are calculated in `js/core/domain.js`. A real server must calculate them again and not trust the browser.
-- **Not included:** real sign-in and permissions, phone number confirmation by SMS, push notifications on a phone while the app is closed, real street maps, a courier view, VAT, invoices and fiscal receipts.
+- **Rules:** prices, minimum order and statuses are calculated in `js/core/domain.js`, subscriptions and invoices in `js/core/plans.js`. A real server must calculate them again and not trust the browser. The same goes for PINs, card codes and the activity log: here they live in the browser, so the demo shows how the protection works but does not secure anything yet.
+- **Not included:** real sign-in and permissions, phone number confirmation by SMS, push notifications on a phone while the app is closed, real street maps, a courier view, real email and SMS, automatic translation, online payment of invoices and fiscal receipts.
 - **Photos:** food drawings stand in for photos. A business can already upload a photo for each dish.

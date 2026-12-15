@@ -1,21 +1,28 @@
 'use strict';
 /* Business: workspace frame (shared with Admin), dashboard and live order board. */
 
-const myVenue = () => Venues.get(state.businessVenueId) || state.venues[0];
+/** The venue that is edited: in Admin the one whose page is open, in Business the chosen one. */
+const myVenue = () => Route.role === 'admin' && Route.page === 'venue' && Venues.get(Route.param.split('~')[0]) || Venues.get(state.businessVenueId) || state.venues[0];
 const myOrders = () => Orders.of(myVenue().id);
 
 /* ---------------- Workspace frame for Business and Admin ---------------- */
 function workspaceLayout(body) {
   const biz = Route.role === 'business', v = biz ? myVenue() : null;
+  // A line with one value is a heading of a group.
   const nav = (biz ? [
-    ['home', 'grid', 'biz.dashboard'], ['orders', 'board', 'biz.orders', myOrders().filter(o => o.status === 'new').length], ['reservations', 'calendar', 'biz.reservations', Bookings.waiting(v).length], ['tables', 'table', 'biz.tables', v.dineIn ? Tables.calls(v).length : 0], ['history', 'history', 'biz.history'], ['menu', 'menu', 'biz.menu'], ['promotions', 'percent', 'biz.promotions'], ['marketing', 'megaphone', 'mkt.title'], ['messages', 'send', 'msg.title'], ['delivery', 'map', 'biz.delivery'], ['reports', 'chart', 'biz.reports'], ['loyalty', 'gift', 'biz.loyalty'], ['cash', 'cash', 'biz.cash'],
-    ['reviews', 'star', 'biz.reviews', state.reviews.filter(r => r.venueId === v.id && !r.reply && !r.seeded).length], ['modules', 'modules', 'mod.title'], ['settings', 'gear', 'biz.settings'],
+    ['home', 'grid', 'biz.dashboard'], ['orders', 'board', 'biz.orders', myOrders().filter(o => o.status === 'new').length], ['reservations', 'calendar', 'biz.reservations', Bookings.waiting(v).length], ['tables', 'table', 'biz.tables', v.dineIn ? Tables.calls(v).length : 0], ['history', 'history', 'biz.history'],
+    ['navg.menu'], ['menu', 'menu', 'biz.menu'], ['daily', 'clock', 'biz.daily'], ['languages', 'globe', 'biz.languages'], ['delivery', 'map', 'biz.delivery'],
+    ['navg.grow'], ['promotions', 'percent', 'biz.promotions'], ['loyalty', 'gift', 'biz.loyalty', Loyalty.alerts(v).length], ['google', 'star', 'biz.google'], ['reviews', 'heart', 'biz.reviews', state.reviews.filter(r => r.venueId === v.id && !r.reply && !r.seeded).length], ['marketing', 'megaphone', 'mkt.title'], ['messages', 'send', 'msg.title'],
+    ['navg.firm'], ['reports', 'chart', 'biz.reports'], ['cash', 'cash', 'biz.cash'], ['billing', 'receipt', 'biz.billing'], ['settings', 'gear', 'biz.settings'],
   ] : [
-    ['home', 'grid', 'adm.dashboard'], ['venues', 'store', 'adm.venues', state.venues.filter(x => x.status === 'pending').length], ['orders', 'receipt', 'adm.orders'], ['customers', 'users', 'adm.customers'],
-    ['catalog', 'tags', 'adm.catalog'], ['marketing', 'megaphone', 'adm.marketing', [...state.promoRequests, ...state.abuse].filter(x => ['pending', 'open'].includes(x.status)).length], ['promotions', 'image', 'ban.banners'], ['complaints', 'flag', 'adm.complaints', state.complaints.filter(x => x.status === 'open').length], ['settings', 'gear', 'adm.settings'],
-  ]).filter(([page]) => !biz || Modules.inMenu(v, page));
+    ['home', 'grid', 'adm.dashboard'],
+    ['navg.shops'], ['venues', 'store', 'adm.venues', state.venues.filter(x => x.status === 'pending').length + Asks.waiting().length], ['invoices', 'receipt', 'adm.invoices', state.invoices.filter(i => Billing.status(i) === 'overdue').length], ['plans', 'tags', 'adm.plans'],
+    ['navg.guests'], ['orders', 'board', 'adm.orders'], ['customers', 'users', 'adm.customers'], ['complaints', 'flag', 'adm.complaints', state.complaints.filter(x => x.status === 'open').length],
+    ['navg.front'], ['marketing', 'megaphone', 'adm.marketing', [...state.promoRequests, ...state.abuse].filter(x => ['pending', 'open'].includes(x.status)).length], ['promotions', 'image', 'ban.banners'], ['catalog', 'menu', 'adm.catalog'],
+    ['navg.system'], ['settings', 'gear', 'adm.settings'],
+  ]).filter(x => x.length === 1 || !biz || Modules.inMenu(v, x[0])).filter((x, i, all) => x.length > 1 || all[i + 1]?.length > 1), here = { invoice: biz ? 'billing' : 'invoices', venue: 'venues' }[Route.page] || Route.page;
   return `<div class="workspace ${biz && Route.page === 'orders' ? 'rail' : ''}" id="workspace"><button class="scrim" data-act="navToggle" aria-label="${t('common.close')}" tabindex="-1"></button>
-    <aside class="sidebar"><a href="#${Route.role}/home">${UI.logo()}</a><nav class="side-nav" aria-label="${t('nav.main')}">${nav.map(([p, ic, label, n]) => `<a href="#${Route.role}/${p}" class="${Route.page === p ? 'active' : ''}" ${Route.page === p ? 'aria-current="page"' : ''} title="${t(label)}">${icon(ic)}<span>${t(label)}</span>${UI.count(n)}</a>`).join('')}</nav>
+    <aside class="sidebar"><a href="#${Route.role}/home">${UI.logo()}</a><nav class="side-nav" aria-label="${t('nav.main')}">${nav.map(([p, ic, label, n]) => !ic ? `<h2 class="nav-group">${t(p)}</h2>` : `<a href="#${Route.role}/${p}" class="${here === p ? 'active' : ''}" ${here === p ? 'aria-current="page"' : ''} title="${t(label)}">${icon(ic)}<span>${t(label)}</span>${UI.count(n)}</a>`).join('')}</nav>
       <div class="side-foot">${biz ? `<strong>${esc(v.owner)}</strong><br><small>${t('biz.owner')}</small>` : `<strong>${t('adm.platform')}</strong><br><small>klopa.ba</small>`}</div></aside>
     <div><header class="work-head">${UI.iconBtn('burger', t('nav.menu'), 'navToggle', { cls: 'menu-toggle' })}${biz ? `<select id="venue-pick" aria-label="${t('biz.pick')}" data-change="pickVenue">${UI.options(state.venues.filter(x => x.status !== 'rejected').map(x => [x.id, x.name]), v.id)}</select>${v.status === 'active' ? UI.toggle(t(v.accepting ? 'biz.accepting' : 'biz.paused'), 'accepting', v.accepting) : UI.pill(t('vstatus.' + v.status), venueTone[v.status])}` : `<strong>${t('adm.platform')}</strong>`}<span class="grow"></span>${biz && v.status === 'active' && Modules.takesOrders(v) ? `<a class="btn small ink" href="#business/new">${icon('plus')}${t('entry.title')}</a>` : ''}${biz ? `<a class="link hide-mobile" href="#customer/venue/${v.id}">${t('biz.publicPage')}</a>` : ''}<div class="head-tools">${langSwitch()}${Feed.bell()}${accountMenu()}</div></header><main class="work-body">${biz && v.status === 'pending' ? `<p class="notice amber" style="margin-bottom:16px">${t('biz.pendingNotice')}</p>` : ''}${body}</main></div></div>`;
 }
@@ -86,7 +93,7 @@ function ticket(o, focus = false) {
   const second = !act ? '' : o.status === 'new' ? UI.btn(t('board.reject'), 'rejectOpen', { id: o.id, cls: 'danger' }) : simple ? moreTime + (Orders.canReject(o) ? decline : '') + (table ? '' : noShow)
     : Orders.canReject(o) ? moreTime + decline : o.status === 'delivering' || o.type === 'pickup' ? noShow : '';
   return `<article class="ticket from-${o.type} ${Orders.wait(o)} ${Board.fresh.has(o.id) ? 'fresh' : ''} ${focus ? 'focus' : ''}" data-ticket="${o.id}"><div class="row between"><button class="ticket-id" data-act="orderDetail" data-id="${o.id}">${o.id}</button>${timer(o)}</div>
-    ${UI.channel(o, 'wide')}<span>${esc(shortName(Orders.who(o)))}${o.status === 'completed' ? '' : sourceNote(o)}</span>
+    ${UI.channel(o, 'wide')}<span class="row between nowrap"><span>${esc(shortName(Orders.who(o)))}${o.status === 'completed' ? '' : sourceNote(o)}</span>${Orders.isLive(o) ? UI.iconBtn('printer', `${t('slip.print')}: ${o.id}`, 'ticketPrint', { id: o.id, cls: 'mini' }) : ''}</span>
     ${drive && Orders.isLive(o) ? `<span class="drive">${icon('clock')}${driveText(drive)}</span>` : ''}
     ${o.status === 'completed' ? '' : `${orderNote(o)}<ul>${o.items.map(i => `<li><b>${i.qty} × ${esc(L(i))}</b>${itemExtras(i)}${allergy && allergensOf(i, v) ? `<small>${t('dish.allergens')}: ${allergensOf(i, v)}</small>` : ''}</li>`).join('')}</ul>`}
     <div class="row between wrap" style="gap:4px"><strong class="num">${km(o.total)}</strong>${o.changeFrom && o.status !== 'completed' ? `<small>${t('board.change', { n: km(o.changeFrom - o.total) })}</small>` : ''}${Orders.isUnpaid(o) ? `<button class="pill amber" data-act="tableOpen" data-id="${o.tableId}">${t('table.toPay')}</button>` : ''}</div>

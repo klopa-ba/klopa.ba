@@ -8,13 +8,13 @@ const entryTypes = v => [v.dineIn && v.tables.length ? 'dinein' : '', v.pickup ?
 
 Pages.business.new = tableId => {
   const v = myVenue(), types = entryTypes(v); if (Entry.venueId !== v.id) { Entry.clear(); Entry.venueId = v.id; }
-  if (!types.length || !v.items.some(i => i.available)) return workTitle(t('entry.title')) + UI.empty(t('entry.noneTitle'), t('entry.noneText'), `<a class="btn" href="#business/modules">${t('mod.title')}</a>`);
+  if (!types.length || !v.items.some(i => onMenu(v, i))) return workTitle(t('entry.title')) + UI.empty(t('entry.noneTitle'), t('entry.noneText'), modulesLink());
   if (tableId && Tables.get(v, tableId) && !Entry.lines.length) { Entry.type = 'dinein'; Entry.tableId = tableId; }
   if (!types.includes(Entry.type)) Entry.type = types[0]; if (Entry.type === 'dinein' && !Tables.get(v, Entry.tableId)) Entry.tableId = v.tables[0].id;
   Entry.lines = Entry.lines.filter(l => Cart.detail(l, v));
   const codes = v.promos.filter(p => Promos.status(v, p) === 'on' && worksFor(p.where, Entry.type) && (p.kind !== 'delivery' || Entry.type === 'delivery')); if (!codes.some(p => p.code === Entry.code)) Entry.code = '';
   const e = Entry, x = Cart.price(v, e.type, e.lines, e.pos, e.code, { phone: e.phone }), q = fold(e.q.trim()), ride = e.type === 'delivery', f = (label, key, opts = {}) => UI.field(label, key, e[key], { ...opts, attrs: `data-input="entry" autocomplete="off" ${opts.attrs || ''}` });
-  const cats = v.categories.map(c => ({ c, items: v.items.filter(i => i.cat === c.id && i.available && (!q || fold(i.name + ' ' + i.nameEn).includes(q))) })).filter(s => s.items.length);
+  const cats = v.categories.map(c => ({ c, items: v.items.filter(i => i.cat === c.id && onMenu(v, i) && (!q || fold(i.name + ' ' + i.nameEn).includes(q))) })).filter(s => s.items.length);
   return workTitle(t('entry.title'), t('entry.sub')) + `<form class="entry" data-form="entry" novalidate><div class="stack">
     <section class="panel stack">${UI.segment(types.map(s => [s, t('entry.' + s), CHANNEL_ICON[s]]), e.type, 'entryType', 'block')}${e.type === 'dinein' ? `<div class="field-row">${UI.select(t('table.one'), 'tableId', v.tables.map(y => [y.id, tableName(y)]), e.tableId, 'data-change="entryTable"')}${f(t('entry.nameOptional'), 'name')}</div>` : `<div class="field-row">${f(t('common.name'), 'name')}${f(t('common.phone'), 'phone', { type: 'tel' })}</div>`}
       ${ride ? `${pinMap(v, e.pos, 'entry', x.outside)}${rideFacts(v, x, true)}<div class="field-row">${f(t('checkout.address'), 'address')}${f(t('checkout.addressNote'), 'addressNote')}</div>` : ''}</section>

@@ -7,8 +7,8 @@ const Store = {
 
   load() {
     try { state = JSON.parse(localStorage.getItem(this.key)); this.rev = localStorage.getItem(this.revKey); } catch { state = null; }
-    if (!state || state.version !== 10) { this.first = !state; this.reset(); return; }
-    if (this.freshen()) this.save();
+    if (!state || state.version !== 12) { this.first = !state; this.reset(); return; }
+    if (this.freshen()) this.save(); Subs.sync();
   },
   save() {
     this.rev = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -16,7 +16,7 @@ const Store = {
     try { localStorage.setItem(this.key, JSON.stringify(state, (key, value) => value === null && key && !/^\d+$/.test(key) ? undefined : value)); localStorage.setItem(this.revKey, this.rev); }
     catch { UI.toast(t('store.full')); }
   },
-  reset() { const lang = state?.lang; state = buildSeed(); if (lang) state.lang = lang; this.save(); },
+  reset() { const lang = state?.lang; state = buildSeed(); seedBusiness(); if (lang) state.lang = lang; this.save(); },
 
   /** Takes over changes made in another tab. Returns true when something changed. */
   pull() {
@@ -35,11 +35,15 @@ const Store = {
       for (const o of state.orders) { o.createdAt = shift(o.createdAt); o.scheduled = shift(o.scheduled); o.paidAt = shift(o.paidAt); o.history.forEach(h => { h.at = shift(h.at); }); o.notes?.forEach(n => { n.at = shift(n.at); }); }
       for (const list of [state.reviews, state.complaints, state.promoRequests, state.calls, state.messages, state.alerts, state.abuse]) list.forEach(x => { x.at = shift(x.at); });
       state.reviews.forEach(r => { r.repliedAt = shift(r.repliedAt); }); for (const x of [...state.complaints, ...state.promoRequests, ...state.abuse]) x.answeredAt = shift(x.answeredAt);
+      for (const r of state.promoRequests) for (const k of ['from', 'to', 'pausedAt', 'stopped']) if (r[k]) r[k] = shift(r[k]);
       for (const b of state.bookings) { b.at = shift(b.at); b.createdAt = shift(b.createdAt); b.answeredAt = shift(b.answeredAt); }
       state.feedFrom = shift(state.feedFrom); for (const k in state.seen) state.seen[k] = shift(state.seen[k]);
-      for (const x of [...state.customers, ...state.venues]) x.joined = shift(x.joined);
-      state.cards.forEach(c => { c.lastAt = shift(c.lastAt); c.joined = shift(c.joined); });
-      state.venues.forEach(v => { v.freeUntil = shift(v.freeUntil); for (const k in v.ads) v.ads[k] = shift(v.ads[k]); v.items.forEach(i => { i.raisedAt = shift(i.raisedAt); }); v.promos.forEach(p => { p.until = shift(p.until); }); });
+      for (const x of state.customers) x.joined = shift(x.joined);
+      for (const x of state.feedback) x.at = shift(x.at);
+      for (const id in state.visits) state.visits[id] = Object.fromEntries(Object.entries(state.visits[id]).map(([day, x]) => [isoDay(shift(new Date(day + 'T12:00').getTime())), x]));
+      // Subscriptions, invoices and notes keep their real dates, because money belongs to a calendar month.
+      state.cards.forEach(c => { c.lastAt = shift(c.lastAt); c.joined = shift(c.joined); }); state.cardLog.forEach(e => { e.at = shift(e.at); if (e.was > 0) e.was = shift(e.was); });
+      state.venues.forEach(v => { v.items.forEach(i => { i.raisedAt = shift(i.raisedAt); }); v.promos.forEach(p => { p.until = shift(p.until); }); });
       state.closings = Object.fromEntries(Object.entries(state.closings).map(([k, c]) => { const [venueId, day] = k.split('|'); return [venueId + '|' + isoDay(shift(new Date(day + 'T12:00').getTime())), c]; }));
       state.seededOn = today; changed = true;
     }

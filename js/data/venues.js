@@ -20,12 +20,12 @@ const CUISINE_SEED = [
    menu: dish ids from dishes.js; "id:price" overrides the library price */
 const VENUE_SEED = [
   { id: 'pizzeria-roma', name: 'Pizzeria Roma', city: 'tuzla', type: 'pizzeria', cuisines: ['italian'], color: '#b8391f', cover: '#f6c66a', logo: 'R', art: ['pizza', 'pizza:veg', 'pasta:red'],
-    owner: 'Selma Mujkić', phone: '035 555 101', address: 'Turalibegova 14', rating: [4.8, 214], prep: 25, min: 12, hours: ['10:00-23:00', '10:00-00:00', '12:00-23:00'], featured: 18, weight: 10,
+    owner: 'Selma Mujkić', phone: '035 555 101', address: 'Turalibegova 14', rating: [4.8, 214], prep: 25, min: 12, hours: ['10:00-23:00', '10:00-00:00', '12:00-23:00'], weight: 10,
     zones: [[2, 10], [3, 15], [3.5, 18]],
     desc: 'Pizza iz peći na bukovo drvo i paste kakve se prave kod kuće.', descEn: 'Pizza from a beech-wood oven and pasta made like at home.',
     menu: 'margarita,capri,fourcheese,diavola,bosanska,vege,tuna,calzone,carbonara,bolognese,pesto,lasagne,gnocchi,cezar,grcka,sezonska,paradajz,tiramisu,lava,limunada,cola,voda,izvorska' },
   { id: 'soni-han', name: 'Ćevabdžinica Soni Han', city: 'tuzla', type: 'restaurant', cuisines: ['grill', 'bosnian'], color: '#5b2c1d', cover: '#e9a27c', logo: 'SH', art: ['cevapi', 'mixed', 'skewer'],
-    owner: 'Edin Halilović', phone: '035 555 102', address: 'Kazandžijska 3', rating: [4.9, 356], prep: 20, min: 10, hours: ['08:00-22:00', '08:00-23:00', '10:00-22:00'], featured: 9, weight: 9,
+    owner: 'Edin Halilović', phone: '035 555 102', address: 'Kazandžijska 3', rating: [4.9, 356], prep: 20, min: 10, hours: ['08:00-22:00', '08:00-23:00', '10:00-22:00'], weight: 9,
     zones: [[2, 10], [3, 15], [4, 20]],
     desc: 'Ćevapi s roštilja na ćumur i somun koji stiže još topao.', descEn: 'Ćevapi from a charcoal grill and flatbread that arrives still warm.',
     menu: 'cevapi:7.5,pljeska,sudzukice,raznjici,file,mijesano,punjena,begova,teleccorba,grah,shopska,sezonska,povrce,ajvars,kajmaks,somuns,baklava,bosnkafa,jogurt,cola,voda' },
@@ -41,12 +41,12 @@ const VENUE_SEED = [
     menu: 'doner,durum,tortilja,falafel,quesadilla,donertanjir,nuggets,krilca,klasik:7,cheese:8,chickenburger,pomfrit,wedges,onionrings,piletinasal,ayran,cola,voda,izvorska' },
 
   { id: 'kod-nane', name: 'Aščinica Kod Nane', city: 'sarajevo', type: 'restaurant', cuisines: ['bosnian'], color: '#35603d', cover: '#c5d6a4', logo: 'KN', art: ['dolma', 'soup', 'stew'],
-    owner: 'Amina Softić', phone: '033 555 201', address: 'Mali Ćurčiluk 9', rating: [4.9, 402], prep: 20, min: 12, hours: ['08:00-19:00', '08:00-18:00', null], featured: 25, weight: 10,
+    owner: 'Amina Softić', phone: '033 555 201', address: 'Mali Ćurčiluk 9', rating: [4.9, 402], prep: 20, min: 12, hours: ['08:00-19:00', '08:00-18:00', null], weight: 10,
     zones: [[2, 10], [3, 15], [4, 25]],
     desc: 'Domaća kuhinja po receptima iz stare bilježnice, svaki dan svježe.', descEn: 'Home cooking from an old family notebook, fresh every day.',
     menu: 'dolma,bosanski,japrak,grah,klepe,musaka,teleca,begova,teleccorba,paradajz,shopska,sezonska,somuns,tufahija,baklava,hurmasica,bosnkafa,sokzova,jogurt,voda' },
   { id: 'burgeraj', name: 'Burgeraj', city: 'sarajevo', type: 'fastfood', cuisines: ['burgers'], color: '#2a1a1f', cover: '#f2b33d', logo: 'B!', art: ['burger', 'fries', 'burger:green'],
-    owner: 'Tarik Hodo', phone: '033 555 202', address: 'Kolodvorska 22', rating: [4.7, 298], prep: 25, min: 12, hours: ['11:00-23:00', '11:00-01:00', '12:00-23:00'], featured: 12, weight: 10,
+    owner: 'Tarik Hodo', phone: '033 555 202', address: 'Kolodvorska 22', rating: [4.7, 298], prep: 25, min: 12, hours: ['11:00-23:00', '11:00-01:00', '12:00-23:00'], weight: 10,
     zones: [[3, 15], [2.5, 12], [4, 22]],
     desc: 'Svježe mljeveno domaće meso, zemička iz kvarta i krompir rezan rukom.', descEn: 'Freshly ground local beef, buns from the neighbourhood and hand-cut fries.',
     menu: 'klasik,cheese,bbq,kajmakburger,chickenburger,vegeburger,nuggets,krilca,pomfrit:3.5,wedges,onionrings,cezar,lava,cheesecake,limunada,cola,voda,izvorska' },
@@ -62,7 +62,7 @@ const VENUE_SEED = [
     menu: 'hljebkvas,hljebraz,kukuruza,somunp,lepinja,kroasan,kroasancok,kifla,pogacice,djevrek,hotdogp,pizzaslice,strudla,sirnica,zeljanica,sendvic,tostm,jogurt,kapucino,cijedena,voda' },
 
   { id: 'neretvanski-tanjir', name: 'Neretvanski Tanjir', city: 'mostar', type: 'restaurant', cuisines: ['fish', 'grill'], color: '#1f5d7a', cover: '#9fcfdc', logo: 'NT', art: ['fish', 'salad', 'fish:pink'],
-    owner: 'Ivana Marić', phone: '036 555 301', address: 'Obala Neretve 5', rating: [4.8, 231], prep: 35, min: 20, hours: ['11:00-23:00', '11:00-00:00', '11:00-23:00'], featured: 21, weight: 6,
+    owner: 'Ivana Marić', phone: '036 555 301', address: 'Obala Neretve 5', rating: [4.8, 231], prep: 35, min: 20, hours: ['11:00-23:00', '11:00-00:00', '11:00-23:00'], weight: 6,
     zones: [[3, 12], [3, 15], [4, 20]],
     desc: 'Pastrmka iz Bune, morska riba i roštilj uz rijeku.', descEn: 'Trout from the Buna, sea fish and grilled meat by the river.',
     menu: 'pastrmka,brancin,orada,lignje,losos,ribljac,begova,biftek,file,mijesano,shopska,grcka,povrce,pomfrit,baklava,tufahija,bosnkafa,sokzova,limunada,voda' },
@@ -83,7 +83,7 @@ const VENUE_SEED = [
     desc: 'Banjalučki ćevapi u pločicama i domaći kajmak.', descEn: 'Banja Luka style ćevapi and homemade kajmak.',
     menu: 'cevapi:8,pljeska,punjena,sudzukice,raznjici,file,mijesano,biftek,teleccorba,grah,shopska,sezonska,pomfrit,kajmaks,ajvars,somuns,palacinke,bosnkafa,jogurt,cola,voda' },
   { id: 'wok-kutija', name: 'Wok Kutija', city: 'banjaluka', type: 'fastfood', cuisines: ['asian'], color: '#b02a3c', cover: '#f4a98e', logo: 'WK', art: ['noodles', 'rice', 'nuggets'],
-    owner: 'Jelena Tomić', phone: '051 555 402', address: 'Kralja Petra I 60', rating: [4.6, 153], prep: 20, min: 12, hours: ['11:00-23:00', '11:00-23:00', '13:00-22:00'], featured: 6, weight: 6,
+    owner: 'Jelena Tomić', phone: '051 555 402', address: 'Kralja Petra I 60', rating: [4.6, 153], prep: 20, min: 12, hours: ['11:00-23:00', '11:00-23:00', '13:00-22:00'], weight: 6,
     zones: [[2.5, 12], [3, 15], [4, 22]],
     desc: 'Rezanci i riža iz vrelog woka, spremni za dvadeset minuta.', descEn: 'Noodles and rice from a hot wok, ready in twenty minutes.',
     menu: 'padthai,noodlesbeef,noodlesveg,kungpao,curry,teriyaki,friedrice,shrimp,springrolls,krilca,tomyum,miso,bananabread,limunada,cola,voda,izvorska' },
@@ -140,16 +140,28 @@ const SIMPLE_WORKFLOW = ['kafe-panonika', 'brzi-griz', 'slatka-coska', 'pekara-z
 /** How far zones 1, 2 and 3 reach in the demo, in km. Each venue can change the shape on its map. */
 const ZONE_KM = [1.6, 3, 5];
 
+/** How many messages to customers a venue still has. */
+const MESSAGES_LEFT = { 'pizzeria-roma': 17, 'kafe-panonika': 4 };
+
+/** Waiters of the venues with a loyalty programme: [name, phone]. Their demo PINs are 2222 and 3333; the owner's is 1111. */
+const STAFF_SEED = {
+  'pizzeria-roma': [['Dino Kovač', '061 700 201'], ['Lana Perić', '061 700 202']], 'soni-han': [['Armin Hodžić', '061 700 203'], ['Sara Bašić', '061 700 204']], 'kafe-panonika': [['Ema Delić', '061 700 205'], ['Vedran Jurić', '061 700 206']],
+  'kod-nane': [['Faris Begić', '061 700 207'], ['Nejra Zukić', '061 700 208']], 'neretvanski-tanjir': [['Luka Marić', '063 700 209'], ['Ana Bošnjak', '063 700 210']],
+};
+/** Printed loyalty cards: [venue, guest, phone, opened days ago, by worker, stamps: [days ago, hour, worker, bill number, amount]]. The first one looks suspicious on purpose. */
+const CARD_SEED = [
+  ['pizzeria-roma', 'Adnan Kurtović', '061 700 310', 9, 'u2', [[8, 21, 'u2', 'R-2188', 10], [6, 22, 'u2', 'R-2231', 10], [4, 20.5, 'u2', 'R-2291', 10.5], [3, .6, 'u2', 'R-2319', 10], [2, 21, 'u2', 'R-2350', 10]]],
+  ['pizzeria-roma', 'Senada Husić', '062 700 311', 24, 'u3', [[24, 13.5, 'u3', 'R-1840', 23], [15, 19, 'u3', 'R-2010', 31.5], [5, 14, 'u1', 'R-2262', 18]]],
+  ['pizzeria-roma', 'Mirza Alić', '061 700 312', 17, 'u3', [[17, 18, 'u3', 'R-1975', 27], [7, 20, 'u2', 'R-2209', 34]]],
+  ['kod-nane', 'Hajra Selimović', '062 700 313', 20, 'u3', [[20, 12.5, 'u3', '1104', 16], [10, 13, 'u2', '1188', 21]]],
+  ['kafe-panonika', 'Jasmin Tokić', '061 700 314', 12, 'u2', [[12, 9, 'u2', '4471', 7.5], [5, 9.5, 'u3', '4602', 8]]],
+];
+
 /* What venues promote.
    picks: recommended dishes   sale: {dish: old price}   notes: {dish: [highlighted note bs, en]}
    free: free delivery from this many KM in zones 1, 2, 3 (0 = never)
    codes: [code, 'percent' | 'amount' | 'delivery', value, minimum order, maximum discount, once per guest, public]
    notice: message at the top of the venue page */
-/* Paid places on Klopa, in days from today. `messages` = how many messages the venue still has. */
-const AD_SEED = {
-  'pizzeria-roma': { delivery: 16, deals: 9, messages: 17 }, 'soni-han': { delivery: 11, deals: 25 }, 'brzi-griz': { delivery: 5, deals: 12 }, 'kafe-panonika': { messages: 4 },
-  'kod-nane': { delivery: 23, deals: 8 }, burgeraj: { delivery: 13, deals: 13 }, 'neretvanski-tanjir': { delivery: 19 }, 'wok-kutija': { delivery: 7, deals: 20 },
-};
 
 const OFFER_SEED = {
   'pizzeria-roma': { picks: ['margarita', 'diavola', 'lasagne', 'tiramisu'], sale: { capri: 10, calzone: [10.5, 'venue'], bolognese: [12, 'online'] }, notes: { bosanska: ['Samo vikendom', 'Weekends only'], diavola: ['Jako ljuto', 'Very hot'] }, free: [35, 45, 0],
