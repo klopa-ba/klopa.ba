@@ -8,7 +8,7 @@ There is no server, no real payment and no real data. All names, phone numbers, 
 
 Double-click `index.html`. It needs no installation and works offline. Use a current version of Chrome, Edge or Firefox.
 
-- The dark bar at the top switches between the three views.
+- The dark bar at the top switches between the three views. **Promjene** in the same bar is the change log: a timeline of every update, with links to the place in the demo.
 - **Resetuj demo** returns everything to the starting state. Do this before every presentation.
 - `index.html?venue=pizzeria-roma` opens one venue directly. The other addresses are the `id` values in `js/data/venues.js`.
 - Add `&daily=1` for the daily offer, `&rate=1` for the review page, or `&lang=de` for the menu in German (`tr` for Turkish, `en` for English).
@@ -24,7 +24,8 @@ Between 21:00 and 9:00 the venues behave as if it were 12:30, so an evening pres
 
 ### 1. Customer, 2 minutes
 
-1. On the home page, point out the search and the filters, then slide the rows **Besplatna dostava**, **Akcije** and **Istaknuti objekti** sideways. Only venues whose paid promotion Admin approved are in them.
+1. On the home page, point out the search and the filters. Click **Burgeri** in the food row, then also **Pizza**: venues with either one are shown, with the matching dishes on the card. Open **Filteri** and choose for example **Vegetarijansko**: the button says how many venues are left. Click **Poništi filtere**, then slide the rows **Izdvojeni brendovi**, **Besplatna dostava**, **Akcije** and **Istaknuti objekti** sideways. Only venues whose paid promotion Admin approved are in them.
+   Amra lives in Tuzla, so only venues from Tuzla are shown. Click the account picture, then **Drugi račun**, and choose **Haris** (Sarajevo) or **Ante** (Mostar): the whole page changes. After signing out, the venues of all towns are shown. Go back to Amra for the next steps.
 2. Open **Pizzeria Roma**. Show the venue's message, free delivery, the promo code, recommended dishes and the dish search. Tap the code **DOBRODOSLI** to use it.
 3. Open a pizza, choose a size and an extra, leave out one ingredient, set the quantity to 2 and add it to the cart.
 4. Open **Korpa**. The whole order is on one page: dishes, address, time, note and total. The saved address is already chosen. Switch between **Kuća** and **Posao**: the delivery price and time can change. Only a note and a time are left to fill in.
@@ -123,10 +124,15 @@ Between 21:00 and 9:00 the venues behave as if it were 12:30, so an evening pres
 2. Open **Objekti** and approve **Vegeteka**. Its 3 free months start now.
 3. Open **Marketing**. **Pregled** shows the income, and how many people saw, opened and ordered from every paid place. Below are the campaigns that end soon and the venues that never advertised.
 4. In **Zahtjevi**, approve the request of **Buregdžinica Kod Mehe**. The venue appears in the free delivery row on the customer home page.
-5. In **Kampanje**, show the list and the **Plan** for six weeks. Click **Nova kampanja** to give a venue a place yourself; price 0 is a gift.
-6. In **Postavke**, show the prices, the number of places per city and the order of the rows.
-7. In **Zaštita**, show the attempts to advertise past Klopa: a phone number in a text and a false old price. Click **Upozori** or **Zaustavi marketing**.
-8. Open **Kupci** and show the customers with several orders they never picked up. They can be blocked, which is the main protection in a cash-only system.
+5. In **Pozicije**, choose a town. You see who is first, second and third in every row, and what is free. Move a venue with the arrows, or click **Dodaj objekat** on a free position.
+   Click **Nova kampanja**, choose **Kafe Panonika** and position **1**: it is taken, so the form shows the date when it is free and which positions are free today. The venue sees the same in **Objekat → Reklama na Klopi → Izaberi poziciju**.
+   *"A venue buys first place in its own town, and always knows when it can get it."*
+   The same page has the banners, the premium place at the top of the home page with its own price in every town, and the small logos of **Izdvojeni brendovi**. Move a whole row with ↑ and ↓: every town can have its own order. In **Zahtjevi**, approve the banner of **Burgeraj**, then sign in as Haris (Sarajevo) to see it.
+   *"The most visible place on Klopa, sold separately in every town."*
+6. In **Kampanje**, show the list and the **Plan** for six weeks. Click **Nova kampanja** to give a venue a place yourself; price 0 is a gift.
+7. In **Postavke**, show the prices, the number of positions per town and the banner prices of every town.
+8. In **Zaštita**, show the attempts to advertise past Klopa: a phone number in a text and a false old price. Click **Upozori** or **Zaustavi marketing**.
+9. Open **Kupci** and show the customers with several orders they never picked up. They can be blocked, which is the main protection in a cash-only system.
 
 **If something goes wrong:** click **Resetuj demo** and start again.
 
@@ -152,12 +158,18 @@ Between 21:00 and 9:00 the venues behave as if it were 12:30, so an evening pres
 - **The maps are simplified drawings**, not street maps, so the demo works offline.
 - **Sign-in** is a demo: it does not contact Google and sends no email. A real version needs a Google client ID and a server that sends and checks the codes.
 - **Messages to customers** reach only people who switched offers on and did not mute the venue. A venue buys from 1 to 1000 messages at once; the more it buys, the less one costs. It can send straight away, as often as it wants, and messages do not expire. One sending uses one message, however many customers get it. The price goes on the monthly bill. Admin sets the price list in Paketi i cijene.
-- **Marketing is paid:** the rows on the home page, the featured place and offer badges in the venue list need approval from Admin. Messages do not. On its own page a venue shows its offers for free. A venue can buy a row only for an offer it really has. The first place in a row changes every day, unless Admin chooses another order.
-- **Campaigns:** every approved place is a campaign with a start, an end and a price. Each city has a limited number of places in a row; when it is full, the next campaign starts when a place is free. A pause moves the end by the same time. Admin can create, change, pause and stop campaigns, switch a place off for sale, and let requests be approved automatically. What was approved stays on the bill.
+- **Marketing is paid:** the rows on the home page, the featured place and offer badges in the venue list need approval from Admin. Messages do not. On its own page a venue shows its offers for free. A venue can buy a row only for an offer it really has.
+- **Campaigns:** every approved place is a campaign with a start, an end and a price. Every town has its own rows with numbered positions. One position belongs to one venue at a time, and a venue has one position in a row. If the chosen position is taken, the campaign starts when it is free, and the form offers the other free positions. Position 1 is shown first, also when the venue is closed. All positions cost the same. After a long pause the position may already be promised to somebody else; then the campaign continues on another free one. A pause moves the end by the same time. Admin can create, change, pause and stop campaigns, switch a place off for sale, and let requests be approved automatically. What was approved stays on the bill.
 - **Views and clicks:** a place counts as seen once per visit of the home page. An order belongs to a place when the customer opened the venue from it.
 - **Favourite venues:** when a venue starts free delivery or a discount of at least 10 % (Admin can change it or switch the alerts off), customers who have it as a favourite get a notification. Klopa writes the text from the menu and sends at most one alert per venue in 7 days. Customers can mute a venue.
 - **No advertising past Klopa:** phone numbers, links, emails and social networks are stopped in descriptions, dishes, messages and replies. Names cannot contain words such as *akcija* or *popust*. The old price of a reduced dish must be a price it really had; after a price rise the lower price counts for 30 days. Admin sees every attempt and can warn the venue or stop its marketing. Admin can add blocked words in Marketing → Zaštita; the fixed list is `Guard` in `js/core/marketing.js`. Admin can also hide a message that was already sent. It does not read text inside photos.
 - **Notifications** are shown inside the app. The timeline covers 14 days for venues and Admin and 30 days for customers.
+- **Categories** (`js/data/categories.js`): the first row are 27 business types, the second 18 food and drink categories. A venue can have several of both. A dish gets its category from its drawing, or from the category chosen for the dish; a side dish can be left out. The venue can also tick categories that are not on the menu. The food suggested for a business type is ticked at registration and never limits the venue.
+- **Filter rules:** inside business types, food, cuisine types and price ranges one match is enough (OR). Services and dietary needs must all match (AND), and so must different groups. Food and dietary needs have to fit the same dish. Categories that lead to no venue are hidden, but a chosen one stays visible so it can be switched off. The rules are in `Filters.match` and `Filters.offered` in `js/core/categories.js`.
+- **Additional filters:** distance needs a saved address. Delivery time is preparation plus the ride to the customer's zone. The price range is the middle dish price without drinks and sides; the limits are `PRICE_STEPS`. Halal is ticked by the venue. Vegetarian, vegan and gluten-free are labels on dishes and are refused when they contradict an allergen. The **Promocije** and **Besplatna dostava** filters show every venue that really has such an offer, also without paid marketing. Admin can switch each filter off.
+- **New towns and venue types** from **Kategorije i gradovi** appear everywhere at once, also without venues. Always read towns from `Town.list()`. A new town uses the general prices and order of rows until Admin changes them.
+- **Banners** are the most expensive paid place. Every town has 3 positions and its own prices. The venue chooses the dates and designs the banner; Admin always checks it before it is shown, also when other requests are approved automatically. Klopa's own notices are free and come after the paid ones. Contact details are stopped in banners too.
+- **Town of the customer:** a signed-in customer sees only the venues, rows, banners and offers of the town of the chosen address. Another address changes the town. Guests and customers without an address see the banners and rows of one starting town (Sarajevo in the demo, set in **Marketing → Pozicije**) and below them all venues, grouped by town. They choose a town with one click and it is remembered. Admin can also choose "first position of every town" instead of a starting town. A direct link to a venue in another town still works and says where the venue is. Messages and favourite alerts go only to customers of the same town.
 - **Saved addresses** belong to a city. In the cart the customer sees only the addresses in the venue's city.
 - **Guests without a profile** can order only in the venue: at the table with the QR code, or through staff. Staff can also enter phone orders for them. Their orders stay on that device and move to the profile if they create one or sign in. Only guests with a profile collect stamps.
 - **Promotions** work online, in the venue or both. The venue sets this for each promo code, reduced dish and message. Free delivery is always online. Offers for the venue only are also shown online, to bring people in.
@@ -191,21 +203,28 @@ css/
   feed.css              Notifications, messages, account picture
   marketing.css         Home page rows, marketing pages
   modules.css           Modules page, reservations
+  changelog.css         Timeline of the change log
   loyalty.css           Loyalty cards, activity log, PIN fields, Admin marketing
   plans.css             Packages, invoices, venue page in Admin, languages, daily offer
 img/                    Logo and app icon
 js/
   data/
-    venues.js           Cities, types, venues, customers, reviews
+    categories.js       Business types, food and drink, cuisine types, list of filters
+    venues.js           Cities, venues, customers, reviews
     maps.js             Simplified city maps and venue positions
     dishes.js           Dishes, allergens, options, labels, ingredients
     seed.js             Builds the starting state and 60 days of orders
     business.js         Demo packages, contacts, notes, invoices, daily dishes
     translations.js     Dictionary for German and Turkish
+    changelog.js        Text of the change log
     texts.js            All interface texts in Bosnian and English
   core/
     i18n.js             Language, KM amounts, dates
     art.js              Food drawings and icons
+    changelog.js        The page Promjene (change log)
+    banners.js          Banners: how they look, the form and what each town sees
+    positions.js        Choosing a position in a row, for Admin and venues
+    categories.js       Rules of categories and filters, category fields in forms
     map.js              Draws maps and zones, works out the zone of a place
     qr.js               Draws QR codes, works offline
     store.js            Saving in the browser, reset, sync between windows
@@ -219,9 +238,13 @@ js/
     feed.js             Notifications, rules for messages to customers, account picture
   customer/             signin.js, addresses.js, browse.js, ordering.js, dinein.js, booking.js, account.js, extras.js
   business/             orders.js, entry.js, history.js, tables.js, menu.js, delivery.js, offers.js, marketing.js, messages.js, reports.js, loyalty.js, manage.js, reservations.js, billing.js, extras.js, modules.js
-  admin/                dashboard.js, shops.js, invoices.js, manage.js, marketing.js
+  admin/                dashboard.js, shops.js, invoices.js, manage.js, marketing.js, catalog.js
   app.js                Navigation, events and start-up
 ```
+
+## Change log
+
+Every change of the mockup gets an entry in `js/data/changelog.js`, in the same commit. The newest update goes first, with a Bosnian and an English sentence for every item. The page **Promjene**, the version numbers and the badge for new updates follow from that file.
 
 ## Common changes
 
@@ -230,6 +253,7 @@ js/
 | Logo | `img/logo.svg`, `img/icon.svg`, `img/icon-180.png` |
 | Colours | `css/tokens.css` |
 | Add or edit a venue | `VENUE_SEED` in `js/data/venues.js` |
+| Business types, food categories, suggested food | `js/data/categories.js` |
 | Dishes and prices | `js/data/dishes.js` |
 | Tables, dine-in and loyalty in the demo | `DINE_SEED` in `js/data/venues.js` |
 | Reservations and switched-off modules in the demo | `BOOKING_SEED`, `OFF_SEED` in `js/data/venues.js` |
@@ -238,8 +262,11 @@ js/
 | Zone prices | `zones` in `VENUE_SEED`, `js/data/venues.js` |
 | Promo codes, free delivery, messages in the demo | `OFFER_SEED` in `js/data/venues.js` |
 | Paid places in the demo | `promoRequests` in `js/data/seed.js` and `buy` in `js/data/business.js` |
+| Paid banners in the demo | `BANNER_SEED` in `js/data/business.js`, prices `bannerTown` in `js/data/seed.js` |
 | Workers, PINs and printed loyalty cards in the demo | `STAFF_SEED`, `CARD_SEED` in `js/data/venues.js` |
+| Demo accounts, one per town | `DEMO_ACCOUNTS` in `js/customer/signin.js` |
 | Prices and limits of paid places | Admin → Marketing → Postavke |
+| Change log | `js/data/changelog.js` |
 | Any interface text | `js/data/texts.js` |
 | Packages, prices, free months | Admin → Paketi i cijene, or `newPackages` and `newServicePrices` in `js/core/plans.js` |
 | Your company, bank account, VAT | Admin → Postavke platforme, or `settings` in `js/data/seed.js` |

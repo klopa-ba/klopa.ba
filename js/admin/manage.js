@@ -1,5 +1,5 @@
 'use strict';
-/* Admin: customers, catalogue, banners, complaints and platform settings. Venues are in shops.js, prices in invoices.js. */
+/* Admin: customers, complaints and platform settings. Venues are in shops.js, prices in invoices.js, categories in catalog.js. */
 
 /* ---------------- Customers ---------------- */
 const AdminCustomers = { q: '', only: '' };
@@ -14,43 +14,6 @@ Inputs.adminCustomers = el => { AdminCustomers.q = el.value; render(); };
 Actions.customersOnly = d => { AdminCustomers.only = d.value; render(); };
 Actions.customerAsk = d => { const c = byId(state.customers, d.id); UI.confirm(t('cust.blockTitle', { n: esc(c.name) }), t('cust.blockText', { n: Customers.noShows(c) }), t('cust.block'), 'customerBlock', { id: c.id }, 'danger'); };
 Actions.customerBlock = d => { const c = byId(state.customers, d.id); c.blocked = !c.blocked; Store.save(); UI.closeModal(); render(); UI.toast(t(c.blocked ? 'cust.nowBlocked' : 'cust.nowOk', { n: c.name })); };
-
-/* ---------------- Categories and cities ---------------- */
-Pages.admin.catalog = () => {
-  const used = (kind, id) => state.venues.filter(v => kind === 'cuisines' ? v.cuisines.includes(id) : v[kind === 'cities' ? 'city' : 'type'] === id).length;
-  const box = (kind, title) => `<section class="panel"><div class="panel-head"><h2>${title}</h2>${UI.btn(t('common.add'), 'catalogOpen', { kind, ic: 'plus', cls: 'light small' })}</div>${state[kind].map(x => `<div class="list-line">${x.art ? `<span class="thumb sm">${art(x.art)}</span>` : ''}<div class="grow"><strong>${esc(L(x))}</strong><br><small>${plural(used(kind, x.id), 'venues')}</small></div>${kind === 'cities' ? UI.toggle(t(x.active ? 'cat.visible' : 'cat.hidden'), 'cityActive', x.active, { id: x.id }) : ''}${UI.iconBtn('edit', `${t('common.edit')}: ${L(x)}`, 'catalogOpen', { kind, id: x.id })}${UI.iconBtn('trash', `${t('common.delete')}: ${L(x)}`, 'catalogDelete', { kind, id: x.id })}</div>`).join('')}</section>`;
-  return workTitle(t('adm.catalog'), t('cat.sub')) + `<div class="grid-2">${box('cities', t('cat.cities'))}${box('types', t('cat.types'))}${box('cuisines', t('cat.cuisines'))}</div>`;
-};
-Changes.cityActive = el => { byId(state.cities, el.dataset.id).active = el.checked; Store.save(); render(); UI.toast(t('common.saved')); };
-Actions.catalogOpen = d => { const x = byId(state[d.kind], d.id) || {}; UI.modal(t(x.id ? 'common.edit' : 'common.add'), `<form data-form="catalog" data-kind="${d.kind}" data-id="${x.id || ''}"><div class="field-row">${UI.field(t(d.kind === 'cities' ? 'common.name1' : 'common.nameBs'), 'name', x.name)}${d.kind === 'cities' ? '' : UI.field(t('common.nameEn'), 'nameEn', x.nameEn)}</div>${UI.error()}<div class="modal-foot">${UI.btn(t('common.back'), 'close', { cls: 'light' })}${UI.submit(t('common.save'))}</div></form>`); };
-Forms.catalog = (d, form) => {
-  const { kind, id } = form.dataset, name = d.name.trim(); if (name.length < 2) return formError(form, t('error.name'));
-  if (state[kind].some(x => x.id !== id && fold(x.name) === fold(name))) return formError(form, t('error.exists'));
-  const x = byId(state[kind], id), values = { name, ...(kind === 'cities' ? {} : { nameEn: d.nameEn.trim() }) };
-  if (x) Object.assign(x, values, kind === 'types' ? { one: '' } : {}); else state[kind].push({ id: newId('x'), ...values, ...(kind === 'cities' ? { active: true } : kind === 'types' ? { art: 'mixed' } : {}) });
-  Store.save(); UI.closeModal(); render(); UI.toast(t('common.saved'));
-};
-Actions.catalogDelete = d => {
-  const n = state.venues.filter(v => d.kind === 'cuisines' ? v.cuisines.includes(d.id) : v[d.kind === 'cities' ? 'city' : 'type'] === d.id).length;
-  if (n) { UI.toast(t('cat.inUse', { n: plural(n, 'venues') })); return; }
-  UI.confirm(t('common.delete'), esc(L(byId(state[d.kind], d.id))), t('common.delete'), 'catalogDeleteYes', { kind: d.kind, id: d.id }, 'danger');
-};
-Actions.catalogDeleteYes = d => { state[d.kind] = state[d.kind].filter(x => x.id !== d.id); Store.save(); UI.closeModal(); render(); UI.toast(t('common.deleted')); };
-
-/* ---------------- Banners ---------------- */
-const BANNER_COLORS = ['#f6c66a', '#c5d6a4', '#f3c2cf', '#a8d5d3', '#e9a27c', '#d6c6ea'];
-Pages.admin.promotions = () => {
-  return workTitle(t('ban.banners'), t('ban.sub'), UI.btn(t('ban.add'), 'bannerOpen', { ic: 'plus' })) + `<section class="panel"><div class="venue-grid">${state.banners.map(b => `<div class="stack tight"><div class="banner" style="background:${esc(b.color)};${b.active ? '' : 'opacity:.45'}"><strong>${esc(L(b, 'title'))}</strong><span>${esc(L(b, 'text'))}</span>${art(b.art)}</div><div class="row between">${UI.toggle(t(b.active ? 'cat.visible' : 'cat.hidden'), 'bannerActive', b.active, { id: b.id })}<span class="row">${UI.iconBtn('edit', t('common.edit'), 'bannerOpen', { id: b.id })}${UI.iconBtn('trash', t('common.delete'), 'bannerDelete', { id: b.id })}</span></div></div>`).join('') || `<p class="muted sm">${t('common.nothing')}</p>`}</div></section>`;
-};
-Changes.bannerActive = el => { byId(state.banners, el.dataset.id).active = el.checked; Store.save(); render(); };
-Actions.bannerOpen = d => {
-  const b = byId(state.banners, d.id) || { color: BANNER_COLORS[0], art: 'pizza', active: true };
-  UI.modal(t(b.id ? 'ban.edit' : 'ban.add'), `<form data-form="banner" data-id="${b.id || ''}"><div class="field-row">${UI.field(t('ban.titleBs'), 'title', b.title, { attrs: 'maxlength="40"' })}${UI.field(t('ban.titleEn'), 'titleEn', b.titleEn, { attrs: 'maxlength="40"' })}</div><div class="field-row">${UI.field(t('ban.textBs'), 'text', b.text, { attrs: 'maxlength="70"' })}${UI.field(t('ban.textEn'), 'textEn', b.textEn, { attrs: 'maxlength="70"' })}</div><div class="field-row">${UI.select(t('ban.link'), 'venueId', [['', t('ban.noLink')], ...Venues.active().map(v => [v.id, v.name])], b.venueId)}${UI.select(t('menu.drawing'), 'art', Art.kinds.map(a => [a, artLabel(a)]), b.art)}</div>
-    <fieldset class="stack tight"><legend class="label">${t('ban.color')}</legend><div class="swatches">${BANNER_COLORS.map((c, i) => `<label><input type="radio" name="color" value="${c}" ${c === b.color ? 'checked' : ''}><i style="background:${c}"></i><span class="sr-only">${t('ban.color')} ${i + 1}</span></label>`).join('')}</div></fieldset>${UI.error()}<div class="modal-foot">${UI.btn(t('common.back'), 'close', { cls: 'light' })}${UI.submit(t('common.save'))}</div></form>`);
-};
-Forms.banner = (d, form) => { if (d.title.trim().length < 2) return formError(form, t('error.bannerTitle')); const b = byId(state.banners, form.dataset.id), values = { title: d.title.trim(), titleEn: d.titleEn.trim(), text: d.text.trim(), textEn: d.textEn.trim(), venueId: d.venueId || null, art: d.art, color: d.color || BANNER_COLORS[0] }; if (b) Object.assign(b, values); else state.banners.push({ id: newId('b'), active: true, ...values }); Store.save(); UI.closeModal(); render(); UI.toast(t('common.saved')); };
-Actions.bannerDelete = d => UI.confirm(t('ban.delete'), esc(L(byId(state.banners, d.id), 'title')), t('common.delete'), 'bannerDeleteYes', { id: d.id }, 'danger');
-Actions.bannerDeleteYes = d => { state.banners = state.banners.filter(b => b.id !== d.id); Store.save(); UI.closeModal(); render(); UI.toast(t('common.deleted')); };
 
 /* ---------------- Complaints ---------------- */
 let complaintFilter = '';

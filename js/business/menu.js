@@ -37,7 +37,8 @@ Actions.itemOpen = d => {
   UI.modal(t(i.id ? 'menu.editItem' : 'menu.addItem'), `<form data-form="item" data-id="${i.id || ''}" novalidate>
     <div class="row top"><span id="item-preview">${UI.thumb(i)}</span><div class="stack tight grow"><label class="label" for="f-photo">${t('menu.photo')}</label><input id="f-photo" type="file" accept="image/*" data-change="itemPhoto"><div class="field">${`<select name="art" aria-label="${t('menu.drawing')}" data-change="itemArt">${UI.options([...new Set([i.art, ...Object.values(DISHES).map(x => x.art)])].map(a => [a, artLabel(a)]), i.art)}</select>`}<small>${t('menu.photoHint')}</small></div></div></div>
     <div class="field-row">${UI.field(t('common.nameBs'), 'name', i.name)}${UI.field(t('common.nameEn'), 'nameEn', i.nameEn)}</div>
-    <div class="field-row">${UI.select(t('menu.category'), 'cat', v.categories.map(c => [c.id, L(c)]), i.cat)}${UI.money(t('menu.price'), 'price', i.price)}${UI.money(t('menu.was'), 'was', i.was ?? '', { hint: t('menu.wasHint') })}${UI.select(t('menu.saleIn'), 'saleIn', PLACES.map(p => [p, t('place.' + p)]), i.saleIn || 'both')}</div>
+    <div class="field-row">${UI.select(t('menu.category'), 'cat', v.categories.map(c => [c.id, L(c)]), i.cat)}${UI.select(t('menu.food'), 'food', [['', t('menu.foodAuto')], ...state.foods.map(x => [x.id, L(x)]), ['-', t('menu.foodNone')]], i.food || '')}</div>
+    <div class="field-row">${UI.money(t('menu.price'), 'price', i.price)}${UI.money(t('menu.was'), 'was', i.was ?? '', { hint: t('menu.wasHint') })}${UI.select(t('menu.saleIn'), 'saleIn', PLACES.map(p => [p, t('place.' + p)]), i.saleIn || 'both')}</div>
     ${UI.area(t('menu.descBs'), 'desc', i.desc, { attrs: 'maxlength="160"' })}${UI.field(t('menu.descEn'), 'descEn', i.descEn)}
     <fieldset class="stack tight"><legend class="label">${t('menu.labels')}</legend><div class="checks">${Object.entries(DISH_LABELS).map(([k, a]) => UI.check(a[isEnglish() ? 1 : 0], 'labels', k, i.labels.includes(k))).join('')}</div></fieldset>
     <div class="field-row">${UI.field(t('menu.highlight'), 'highlight', i.highlight, { hint: t('menu.highlightHint'), attrs: 'maxlength="30"' })}${UI.field(t('menu.highlightEn'), 'highlightEn', i.highlightEn, { attrs: 'maxlength="30"' })}</div>
@@ -47,7 +48,7 @@ Actions.itemOpen = d => {
     <div class="checks"><label class="check"><input type="checkbox" name="available" ${i.available ? 'checked' : ''}>${t('menu.available')}</label><label class="check"><input type="checkbox" name="recommended" ${i.recommended ? 'checked' : ''}>${t('menu.recommend')}</label></div>${UI.error()}<div class="modal-foot">${UI.btn(t('common.back'), 'close', { cls: 'light' })}${UI.submit(t('common.save'))}</div></form>`);
 };
 /** Name of a drawing = first dish that uses it. */
-const artLabel = a => L(Object.values(DISHES).find(x => x.art === a) || { name: a });
+const artLabel = a => TEXTS['art.' + a] ? t('art.' + a) : L(Object.values(DISHES).find(x => x.art === a) || { name: a });
 Changes.itemArt = el => { itemPhoto = null; $('#item-preview').innerHTML = UI.thumb({ art: el.value }); };
 Changes.itemPhoto = el => shrinkPhoto(el.files[0], 320, photo => { itemPhoto = photo; const p = $('#item-preview'); if (p) p.innerHTML = UI.thumb({ photo }); });
 Forms.item = (d, form) => {
@@ -57,7 +58,9 @@ Forms.item = (d, form) => {
   const top = Guard.maxWas(old); if (was !== null && was > top) { if (old) Guard.log(v, 'price', 'dish', `${old.name}: ${km(was)} (${km(top)})`); return formError(form, old ? t('guard.was', { n: km(top) }) : t('guard.wasNew')); }
   const stop = Guard.check(v, 'dish', [d.name, d.nameEn], true) || Guard.check(v, 'dish', [d.desc, d.descEn, d.highlight, d.highlightEn]); if (stop) return formError(form, stop);
   const parts = d.parts.split('\n').map(x => x.split('|').map(y => y.trim())).filter(x => x[0]).map(([name, nameEn = ''], n) => ({ id: old?.parts.find(p => p.name === name)?.id || newId('p') + n, name, nameEn }));
-  const values = { name: d.name.trim(), nameEn: d.nameEn.trim(), desc: d.desc.trim(), descEn: d.descEn.trim(), cat: d.cat, price, art: d.art, photo: itemPhoto, allergens: all.getAll('allergens'), groups: all.getAll('groups'), available: Boolean(d.available), was, saleIn: d.saleIn, recommended: Boolean(d.recommended), labels: all.getAll('labels'), highlight: d.highlight.trim(), highlightEn: d.highlightEn.trim(), parts };
+  const wrong = all.getAll('labels').find(k => LABEL_STOPS[k]?.some(a => all.getAll('allergens').includes(a)));
+  if (wrong) return formError(form, t('error.label', { n: t('filter.' + wrong), a: LABEL_STOPS[wrong].filter(a => all.getAll('allergens').includes(a)).map(a => ALLERGENS[a][isEnglish() ? 1 : 0].toLowerCase()).join(', ') }));
+  const values = { name: d.name.trim(), nameEn: d.nameEn.trim(), desc: d.desc.trim(), descEn: d.descEn.trim(), cat: d.cat, food: d.food, price, art: d.art, photo: itemPhoto, allergens: all.getAll('allergens'), groups: all.getAll('groups'), available: Boolean(d.available), was, saleIn: d.saleIn, recommended: Boolean(d.recommended), labels: all.getAll('labels'), highlight: d.highlight.trim(), highlightEn: d.highlightEn.trim(), parts };
   if (old && (was || price) > (old.was || old.price)) Object.assign(values, { raisedAt: Date.now(), raisedFrom: top }); // remembered, so a price rise cannot become a false discount
   const before = Alerts.offers(v); if (old) Object.assign(old, values); else v.items.push({ id: newId('i'), ...values });
   saved(Alerts.send(v, before));

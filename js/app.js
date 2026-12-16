@@ -2,17 +2,17 @@
 /* Start-up: router, demo bar, event handling and live sync between browser tabs. */
 
 const Route = { role: 'customer', page: 'home', param: '' };
-const Layouts = { customer: customerLayout, business: workspaceLayout, admin: workspaceLayout };
+const Layouts = { customer: customerLayout, business: workspaceLayout, admin: workspaceLayout, changes: changesLayout };
 
 /* ---------------- Demo bar (always on top) ---------------- */
-const demoBar = () => `<div class="demo-bar"><span class="demo-tag">DEMO</span><div class="role-switch" role="group" aria-label="${t('demo.roles')}">${['customer', 'business', 'admin'].map(r => `<button class="${Route.role === r ? 'active' : ''}" aria-pressed="${Route.role === r}" data-act="role" data-to="${r}">${t('demo.' + r)}</button>`).join('')}</div><button class="demo-reset" data-act="resetAsk">${t('demo.reset')}</button></div>`;
+const demoBar = () => `<div class="demo-bar"><span class="demo-tag">DEMO</span><div class="role-switch" role="group" aria-label="${t('demo.roles')}">${['customer', 'business', 'admin', 'changes'].map(r => `<button class="${Route.role === r ? 'active' : ''}" aria-pressed="${Route.role === r}" data-act="role" data-to="${r}">${t('demo.' + r)}${r === 'changes' ? UI.count(newChanges()) : ''}</button>`).join('')}</div><button class="demo-reset" data-act="resetAsk">${t('demo.reset')}</button></div>`;
 const langSwitch = () => state.settings.english ? `<div class="segment lang-switch" role="group" aria-label="${t('nav.language')}">${['bs', 'en'].map(l => `<button class="${state.lang === l ? 'active' : ''}" aria-pressed="${state.lang === l}" data-act="lang" data-to="${l}">${l.toUpperCase()}</button>`).join('')}</div>` : '';
 
 const lastPage = {}; // where each role was left, so switching roles returns to the same place
 Actions.role = d => { const [page, param] = lastPage[d.to] || ['home']; go(d.to, page, param); };
 Actions.lang = d => { Langs.set(d.to); Store.save(); render(); };
 Actions.resetAsk = () => UI.confirm(t('demo.resetTitle'), t('demo.resetText'), t('demo.reset'), 'resetYes', {}, 'danger');
-Actions.resetYes = () => { Store.reset(); checkout = null; cashDay = null; Object.assign(Browse, { q: '', city: '', type: '', cuisine: '', open: false, service: '', rating: '', sort: 'top' }); venueQuery = ''; messageDraft = null; billMonth = ''; AdminVenues.only = ''; Loy.venueId = ''; Loy.tab = 'cards'; Object.assign(Mkt, { days: 30, kind: '', status: 'live', city: '', q: '', view: 'list', msgQ: '' }); adSeen.clear(); Browse.via = null; Feed.last = null; Entry.clear(); OrderHistory.clear(); Board.filter = ''; Board.reset(); Object.keys(lastPage).forEach(k => delete lastPage[k]); UI.closeModal(); go('customer', 'home'); UI.toast(t('demo.resetDone')); };
+Actions.resetYes = () => { Store.reset(); checkout = null; cashDay = null; Object.assign(Browse, FILTER_EMPTY(), { city: '', sort: 'top' }); venueQuery = ''; messageDraft = null; billMonth = ''; AdminVenues.only = ''; Loy.venueId = ''; Loy.tab = 'cards'; Object.assign(Mkt, { days: 30, kind: '', status: 'live', city: '', q: '', view: 'list', msgQ: '' }); adSeen.clear(); Browse.via = null; Feed.last = null; Entry.clear(); OrderHistory.clear(); Board.filter = ''; Board.reset(); Object.keys(lastPage).forEach(k => delete lastPage[k]); UI.closeModal(); go('customer', 'home'); UI.toast(t('demo.resetDone')); };
 
 /* ---------------- Router: #role/page/param ---------------- */
 function go(role, page = 'home', param = '') {
@@ -36,7 +36,7 @@ function route() {
     if (code) { if (Store.first) Customers.signOut(); /* someone who just scanned the code on their own phone has no profile yet */ const ok = Tables.enter(v, code); Store.save(); setTimeout(() => UI.toast(ok ? t('table.welcome', { n: Tables.session(v.id).name }) : t('table.badCode')), 50); }
   }
   if (!Pages[role]) role = 'customer'; if (!Pages[role][page]) page = 'home';
-  if (role !== Route.role) Board.reset();
+  if (role !== Route.role) Board.reset(); if (role !== 'changes') LogSeen.from = null;
   Object.assign(Route, { role, page, param: param ? decodeURIComponent(param) : '' }); lastPage[role] = [page, Route.param];
   UI.closeModal(); render(); window.scrollTo(0, 0);
 }
@@ -80,7 +80,7 @@ let waitingRender = false;
 function syncTabs() {
   if (Store.pull()) waitingRender = true;
   if (!waitingRender) return;
-  if (Route.role === 'business') Board.announce(); else Feed.announce();
+  if (Route.role === 'business') Board.announce(); else if (Route.role !== 'changes') Feed.announce();
   if (!isTyping()) { waitingRender = false; render(); }
 }
 window.addEventListener('storage', syncTabs);
@@ -96,4 +96,4 @@ setInterval(() => {
 
 Store.load();
 route();
-if (Route.role !== 'business') Feed.announce(); // remembers the newest entry, so only later ones are announced
+if (!['business', 'changes'].includes(Route.role)) Feed.announce(); // remembers the newest entry, so only later ones are announced

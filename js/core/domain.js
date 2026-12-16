@@ -33,7 +33,8 @@ const Venues = {
   get: id => byId(state.venues, id),
   active: () => state.venues.filter(v => v.status === 'active' && byId(state.cities, v.city)?.active),
   cityName: v => byId(state.cities, v.city)?.name || '',
-  typeName: v => { const x = byId(state.types, v.type); return x?.one ? L(x, 'one') : L(x); },
+  /** The first two types, in singular: "Pizzerija, Restoran". */
+  typeName: v => v.types.map(id => byId(state.types, id)).filter(Boolean).slice(0, 2).map(x => x.one ? L(x, 'one') : L(x)).join(', '),
   isFeatured: v => Marketing.on(v, 'featured'),
 
   rating(v) {
@@ -112,6 +113,22 @@ const Addresses = {
   use(c, id) { const a = byId(c.addresses, id); if (a) Object.assign(c, { addressId: a.id, city: a.city, address: a.address, addressNote: a.note, pos: a.pos }); },
   save(c, values, id) { let a = byId(c.addresses, id); if (a) Object.assign(a, values); else c.addresses.push(a = { id: newId('a'), ...values }); this.use(c, a.id); },
   remove(c, id) { c.addresses = c.addresses.filter(a => a.id !== id); if (c.addressId !== id) return; if (c.addresses.length) this.use(c, c.addresses[0].id); else Object.assign(c, { addressId: null, address: '', addressNote: '', pos: null }); },
+};
+
+/* ---------------- Town: a signed-in customer sees only the venues of the town of the chosen address ---------------- */
+const Town = {
+  /** '' = all towns: for guests, and for a profile without an address. */
+  id() { const me = Customers.me(); return !Customers.isGuest() && me.addresses.length && byId(state.cities, me.city)?.active ? me.city : ''; },
+  name() { return byId(state.cities, this.id())?.name || ''; },
+  /** The town on the home page: from the address, or the one a visitor picked. '' = all towns. */
+  shown() { return this.id() || Browse.city; },
+  /** Paid places always belong to one town. Without a chosen town it is the starting town set by Admin; '' = the first position of every town. */
+  ads() { const start = state.settings.ads.guestTown; return this.shown() || (byId(state.cities, start)?.active ? start : ''); },
+  /** Every visible town, also a new one without venues. Use this list everywhere. */
+  list: () => state.cities.filter(c => c.active),
+  has(v) { const id = this.id(); return !id || v.city === id; },
+  /** Offers are sent only to customers of the same town. */
+  fits: (c, v) => !c.addresses.length || c.city === v.city,
 };
 
 /* ---------------- Cart: one venue at a time ---------------- */

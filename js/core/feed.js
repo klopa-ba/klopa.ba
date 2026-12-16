@@ -9,7 +9,7 @@ const Messages = {
   audience(v, kind, { customers, orders } = state, now = Date.now()) {
     const last = {}, recent = {};
     for (const o of orders) if (o.venueId === v.id && o.customerId && o.status === 'completed' && o.createdAt <= now) { last[o.customerId] = Math.max(last[o.customerId] || 0, o.createdAt); if (o.createdAt > now - 30 * DAY) recent[o.customerId] = (recent[o.customerId] || 0) + 1; }
-    return customers.filter(c => c.offers && !c.blocked && !c.muted.includes(v.id) && (kind === 'regular' ? recent[c.id] >= 3 : kind === 'away' ? last[c.id] && last[c.id] < now - 21 * DAY : last[c.id] || c.favorites.includes(v.id)));
+    return customers.filter(c => c.offers && !c.blocked && Town.fits(c, v) && !c.muted.includes(v.id) && (kind === 'regular' ? recent[c.id] >= 3 : kind === 'away' ? last[c.id] && last[c.id] < now - 21 * DAY : last[c.id] || c.favorites.includes(v.id)));
   },
   of: v => state.messages.filter(m => m.venueId === v.id).sort((a, b) => b.at - a.at),
   left: v => v.status === 'active' && !v.adsBlocked ? v.messagesLeft : 0,
@@ -137,7 +137,7 @@ function accountMenu() {
   if (Route.role === 'business') { const v = myVenue(); return menu(avatar({ name: v.owner }), v.owner, `${t('biz.owner')}, ${esc(v.name)}`, link('#business/settings', 'gear', 'biz.settings')); }
   if (Route.role === 'admin') return menu(avatar({ name: 'Klopa Admin' }), 'Klopa', t('adm.platform'), link('#admin/settings', 'gear', 'adm.settings'));
   const me = Customers.me(); if (Customers.isGuest()) return `<button type="button" class="btn small light sign-in" data-act="signInOpen">${icon('user')}${t('guest.signIn')}</button>`;
-  return menu(avatar(me, 'on'), me.name, `<span class="signed">${t('account.on')}</span><br>${esc(me.email)}`, link('#customer/profile', 'user', 'nav.profile') + link('#customer/orders', 'receipt', 'nav.orders') + `<button type="button" data-act="signOut">${icon('out')}${t('guest.signOut')}</button>`);
+  return menu(avatar(me, 'on'), me.name, `<span class="signed">${t('account.on')}</span><br>${esc(me.email)}`, link('#customer/profile', 'user', 'nav.profile') + link('#customer/orders', 'receipt', 'nav.orders') + `<button type="button" data-act="googleOpen">${icon('users')}${t('account.other')}</button><button type="button" data-act="signOut">${icon('out')}${t('guest.signOut')}</button>`);
 }
 const closeAccount = keep => $$('details.account[open]').forEach(d => { if (!keep || !d.contains(keep)) d.open = false; });
 document.addEventListener('click', e => closeAccount(e.target));

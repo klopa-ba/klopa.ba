@@ -35,7 +35,7 @@ function buildVenue(v) {
   const offer = OFFER_SEED[v.id] || {}, picks = offer.picks || v.menu.split(',').slice(0, 3).map(x => x.split(':')[0]), pos = VENUE_POS[v.id] || CityMap.middle(), zones = ZONES.map((n, i) => { const [fee, mins] = v.zones[i] || [v.zones.at(-1)[0] + n, v.zones.at(-1)[1] + 8]; return { n, fee, mins, min: v.min + i * 3, free: offer.free?.[i] || null }; });
   const items = v.menu.split(',').map(entry => {
     const [id, price] = entry.split(':'), d = DISHES[id];
-    return { id, cat: d.cat, name: d.name, nameEn: d.nameEn, desc: d.desc, descEn: d.descEn, art: d.art, photo: null, price: price ? Number(price) : d.price, allergens: [...d.allergens], groups: [...d.groups], available: true,
+    return { id, cat: d.cat, food: FOOD_FIX[id] || '', name: d.name, nameEn: d.nameEn, desc: d.desc, descEn: d.descEn, art: d.art, photo: null, price: price ? Number(price) : d.price, allergens: [...d.allergens], groups: [...d.groups], available: true,
       was: [offer.sale?.[id]].flat()[0] || null, saleIn: [offer.sale?.[id]].flat()[1] || 'both', recommended: picks.includes(id), labels: Object.keys(LABEL_SEED).filter(k => LABEL_SEED[k].split(',').includes(id)), highlight: offer.notes?.[id]?.[0] || '', highlightEn: offer.notes?.[id]?.[1] || '', parts: (PARTS[id] || []).map(([name, nameEn], i) => ({ id: 'p' + i, name, nameEn })) };
   });
   const joined = v.status ? 2 : [200, 160, 45, 130][VENUE_SEED.indexOf(v) % 4]; // some venues are still in their free months
@@ -43,7 +43,7 @@ function buildVenue(v) {
   if (dine?.loyalty) { const [goal, minSpend, kind, value, earnIn = 'venue', useIn = earnIn] = dine.loyalty; Object.assign(loyalty, { active: true, earnIn, useIn, goal, minSpend, kind }, kind === 'dish' ? { value: 0, dishId: value } : { value }); }
   const catIds = [...new Set(items.map(i => i.cat))], used = new Set(items.flatMap(i => i.groups));
   return {
-    id: v.id, name: v.name, city: v.city, type: v.type, cuisines: v.cuisines, color: v.color, cover: v.cover, logo: v.logo, art: v.art,
+    id: v.id, name: v.name, city: v.city, types: [...v.types], foods: [], cuisines: [...v.cuisines], halal: Boolean(v.halal), color: v.color, cover: v.cover, logo: v.logo, art: v.art,
     owner: v.owner, phone: v.phone, address: v.address, desc: v.desc, descEn: v.descEn,
     status: v.status || 'active', accepting: !v.closed, delivery: true, pickup: true,
     workflow: SIMPLE_WORKFLOW.includes(v.id) ? 'simple' : 'full', dineIn: Boolean(dine), tables: dine ? buildTables(v, dine.areas) : [], loyalty, staff: [['u1', v.owner, v.phone, 'owner', '1111'], ...(STAFF_SEED[v.id] || []).map(([name, phone], i) => ['u' + (i + 2), name, phone, 'waiter', String(i + 2).repeat(4)])].map(([id, name, phone, role, pin]) => ({ id, name, phone, role, pin })),
@@ -64,7 +64,7 @@ function buildSeed() {
   const venues = VENUE_SEED.map(buildVenue);
   const customers = [...CUSTOMER_SEED, ...OCCASIONAL_SEED].map(([name, city, noShows], i) => ({
     id: 'c' + (i + 1), name, city, phone: `06${1 + i % 5} 555 ${String(110 + i * 7)}`, address: STREETS[city][i % STREETS[city].length], addressNote: '', pos: HOME_POS[city][i % STREETS[city].length].map((n, k) => n + (i * (k ? 7 : 11)) % 23 - 11),
-    baseNoShows: noShows, blocked: false, favorites: i ? [] : ['pizzeria-roma', 'kod-nane', 'kafe-panonika'], joined: now - (40 + i * 9) * DAY,
+    baseNoShows: noShows, blocked: false, favorites: { 0: ['pizzeria-roma', 'soni-han', 'kafe-panonika'], 7: ['kod-nane', 'burgeraj'], 15: ['neretvanski-tanjir', 'pizza-bura'] }[i] || [], joined: now - (40 + i * 9) * DAY,
   }));
   Object.assign(customers[0], { address: 'Slavka Mičića 12', addressNote: 'Drugi sprat, zvono Hodžić', pos: [386, 240] });
   customers.forEach((c, i) => { c.email = `${fold(c.name).replace(/ /g, '.')}@example.com`; c.login = i % 3 ? 'email' : 'google'; c.offers = i % 7 !== 5; c.muted = []; c.addressId = 'a1'; c.addresses = [{ id: 'a1', kind: 'home', city: c.city, address: c.address, note: c.addressNote, pos: c.pos }]; });
@@ -233,34 +233,33 @@ function buildSeed() {
   }
 
   return {
-    version: 12, cardLog, invoices: [], invoiceNo: {}, visits: {}, log: [], planRequests: [], feedback: [], lang: 'bs', seededOn: today, nextNumber: number + 1, customerId: 'c1', guest: newGuest(), businessVenueId: 'pizzeria-roma', sound: true,
+    version: 17, cardLog, invoices: [], invoiceNo: {}, visits: {}, log: [], planRequests: [], feedback: [], lang: 'bs', seededOn: today, nextNumber: number + 1, customerId: 'c1', guest: newGuest(), businessVenueId: 'pizzeria-roma', sound: true,
     cities: CITY_SEED.map(([id, name]) => ({ id, name, active: true })),
-    types: TYPE_SEED.map(([id, name, nameEn, art]) => ({ id, name, nameEn, art, one: TYPE_ONE[id][0], oneEn: TYPE_ONE[id][1] })),
-    cuisines: CUISINE_SEED.map(([id, name, nameEn]) => ({ id, name, nameEn })),
+    types: structuredClone(TYPE_SEED), foods: structuredClone(FOOD_SEED), cuisines: structuredClone(CUISINE_SEED), filters: Object.fromEntries(FILTER_IDS.map(id => [id, true])),
     venues, customers, orders, reviews, complaints, messages, bookings,
-    alerts: [{ id: 'a1', venueId: 'pizzeria-roma', kind: 'sale', items: ['capri', 'bolognese'], at: now - .6 * DAY, to: ['c1'] }, { id: 'a2', venueId: 'kod-nane', kind: 'delivery', items: [], at: now - 9 * DAY, to: ['c1'] }], // favourite venues with a new offer
+    alerts: [{ id: 'a1', venueId: 'pizzeria-roma', kind: 'sale', items: ['capri', 'bolognese'], at: now - .6 * DAY, to: ['c1'] }, { id: 'a2', venueId: 'soni-han', kind: 'delivery', items: [], at: now - 9 * DAY, to: ['c1'] }, { id: 'a3', venueId: 'kod-nane', kind: 'delivery', items: [], at: now - .8 * DAY, to: ['c8'] }, { id: 'a4', venueId: 'neretvanski-tanjir', kind: 'delivery', items: [], at: now - .7 * DAY, to: ['c16'] }], // favourite venues with a new offer
     abuse: [
       { id: 'g1', venueId: 'vrbas-grill', kind: 'contact', where: 'notice', text: 'Naručite direktno na 065 555 120, jeftinije je.', times: 3, status: 'open', at: now - .3 * DAY },
       { id: 'g2', venueId: 'pizza-talija', kind: 'price', where: 'dish', text: 'Margarita: 18,00 KM (11,00 KM)', times: 1, status: 'open', at: now - 1.6 * DAY },
     ],
-    feedFrom: now - 90 * MIN, seen: { c1: now - DAY, 'b:pizzeria-roma': now - 10 * MIN, admin: now - DAY }, // when each bell was last opened
+    feedFrom: now - 90 * MIN, seen: { c1: now - DAY, c8: now - DAY, c16: now - DAY, 'b:pizzeria-roma': now - 10 * MIN, admin: now - DAY }, // when each bell was last opened
     banners: [
-      { id: 'b1', title: 'Subota je za pizzu', titleEn: 'Saturday is for pizza', text: 'Pizzeria Roma peče do ponoći.', textEn: 'Pizzeria Roma bakes until midnight.', venueId: 'pizzeria-roma', color: '#f6c66a', art: 'pizza', active: true },
-      { id: 'b2', title: 'Ručak kao kod nane', titleEn: 'Lunch like grandma makes', text: 'Dolma, klepe i begova čorba.', textEn: 'Dolma, klepe and bey\'s soup.', venueId: 'kod-nane', color: '#c5d6a4', art: 'dolma', active: true },
-      { id: 'b3', title: 'Spremite sitno', titleEn: 'Have your change ready', text: 'Plaćate gotovinom, tek kad hrana stigne.', textEn: 'Pay in cash, only once the food arrives.', venueId: null, color: '#f3c2cf', art: 'wrap', active: true },
+      { id: 'b3', title: 'Spremite sitno', titleEn: 'Have your change ready', text: 'Plaćate gotovinom, tek kad hrana stigne.', textEn: 'Pay in cash, only once the food arrives.', city: '', color: '#f3c2cf', art: 'wrap', photo: null, active: true }, // Klopa's own notice; paid banners are campaigns
     ],
     promoRequests: [
       ['vrbas-grill', 'featured', 14, 49, .4, 'pending'], ['kod-mehe', 'delivery', 7, 19, .7, 'pending'],
       ['pizzeria-roma', 'featured', 30, 89, 12], ['burgeraj', 'featured', 14, 49, 2], ['kod-nane', 'featured', 30, 89, 5], ['soni-han', 'featured', 14, 49, 5], ['neretvanski-tanjir', 'featured', 30, 89, 9], ['wok-kutija', 'featured', 7, 29, 1],
       ['pizzeria-roma', 'delivery', 30, 59, 14], ['soni-han', 'delivery', 14, 35, 3], ['brzi-griz', 'delivery', 7, 19, 2], ['kod-nane', 'delivery', 30, 59, 7], ['burgeraj', 'delivery', 14, 35, 1], ['neretvanski-tanjir', 'delivery', 30, 59, 11], ['wok-kutija', 'delivery', 14, 35, 7],
       ['pizzeria-roma', 'deals', 14, 35, 5], ['soni-han', 'deals', 30, 59, 5], ['brzi-griz', 'deals', 14, 35, 2], ['kod-nane', 'deals', 14, 35, 6], ['burgeraj', 'deals', 14, 35, 1], ['wok-kutija', 'deals', 30, 59, 10],
+      ['burgeraj', 'banner', 14, 139, .2, 'pending'], ['pizzeria-roma', 'banner', 14, 99, 5], ['brzi-griz', 'banner', 7, 59, 2], ['kod-nane', 'banner', 30, 249, 8], ['neretvanski-tanjir', 'banner', 14, 99, 3],
       ['pizzeria-roma', 'messages', 0, 80, 12, 'approved', 25], ['kafe-panonika', 'messages', 0, 22.5, 10, 'approved', 5], ['pizza-talija', 'featured', 7, 29, 8, 'rejected'],
-    ].map(([venueId, kind, days, price, ago, status = 'approved', count], i) => ({ id: 'q' + (i + 1), venueId, kind, days, price, status, at: now - ago * DAY, ...(status === 'pending' ? {} : { answeredAt: now - ago * DAY }), ...(count ? { count } : {}) })),
+      ['kod-nane', 'brand', 30, 45, 9], ['burgeraj', 'brand', 30, 45, 6], ['slatka-coska', 'brand', 14, 25, 4], ['soni-han', 'brand', 30, 45, 8], ['pizzeria-roma', 'brand', 30, 45, 7], ['kafe-panonika', 'brand', 14, 25, 3], ['neretvanski-tanjir', 'brand', 14, 25, 5], ['kafe-na-obali', 'brand', 14, 25, 2], ['wok-kutija', 'brand', 14, 25, 3],
+    ].map(([venueId, kind, days, price, ago, status = 'approved', count], i) => ({ id: 'q' + (i + 1), venueId, kind, days, price, status, at: now - ago * DAY, ...(status === 'pending' ? { pos: 1, want: now - ago * DAY } : { answeredAt: now - ago * DAY }), ...(count ? { count } : {}) })),
     closings: {}, cards, table: null,
     calls: [{ id: 'w1', venueId: 'pizzeria-roma', tableId: 't9', kind: 'bill', at: now - 2 * MIN }], // guests asking for a waiter or the bill
     cart: { venueId: null, type: 'delivery', code: '', lines: [] },
     settings: { freeMonths: 3, packages: newPackages(), services: newServicePrices(), vat: { on: false, rate: 17 }, dueDays: 15,
       company: { name: 'Klopa d.o.o.', address: 'Ulica primjera 1, 75000 Tuzla', jib: '4200000000000', vatNo: '', account: '000-000-00000000-00', bank: 'Banka (primjer)', email: 'racuni@klopa.example' }, radius: 8, lateMinutes: 20, noShowLimit: 3, reviewVenues: true, english: true, demoClock: true, alertsOn: true, alertDays: 7, alertCut: 10, guardWords: ['direktno kod nas', 'bez aplikacije'],
-      ads: { days: [7, 14, 30], featured: [29, 49, 89], delivery: [19, 35, 59], deals: [19, 35, 59], selling: { featured: true, delivery: true, deals: true }, slots: { featured: 6, delivery: 5, deals: 5 }, rows: ['delivery', 'deals', 'featured'], order: 'rotate', auto: false }, messagePrices: [[1, 5], [5, 4.5], [10, 4], [25, 3.2], [50, 2.6], [100, 2]].map(([from, price]) => ({ from, price })) },
+      ads: { days: [7, 14, 30], banner: [59, 99, 179], bannerTown: { tuzla: [59, 99, 179], sarajevo: [79, 139, 249], mostar: [59, 99, 179], banjaluka: [69, 119, 209], zenica: [49, 85, 149] }, brand: [15, 25, 45], featured: [29, 49, 89], delivery: [19, 35, 59], deals: [19, 35, 59], selling: { banner: true, brand: true, featured: true, delivery: true, deals: true }, slots: { banner: 3, brand: 10, featured: 6, delivery: 5, deals: 5 }, rows: ['brand', 'delivery', 'deals', 'featured'], rowTown: { sarajevo: ['brand', 'deals', 'delivery', 'featured'] }, guestTown: 'sarajevo', auto: false }, messagePrices: [[1, 5], [5, 4.5], [10, 4], [25, 3.2], [50, 2.6], [100, 2]].map(([from, price]) => ({ from, price })) },
   };
 }

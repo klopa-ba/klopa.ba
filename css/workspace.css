@@ -42,6 +42,15 @@
 .list-line { display: flex; align-items: center; gap: var(--s3); padding: 11px 0; border-bottom: 1px solid #f1ebe5; font-size: var(--fs-sm); }
 .list-line:last-child { border: 0; }
 .list-line strong { color: var(--ink); }
+.cat-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); padding: 11px 0; border-bottom: 1px solid #f1ebe5; font-size: var(--fs-sm); }
+.cat-line:last-child { border: 0; }
+.cat-line strong { color: var(--ink); }
+.cat-line > .grow { flex: 1 1 260px; min-width: 0; }
+.cat-line p { margin-top: 3px; color: var(--muted); max-width: 75ch; }
+.cat-line.off > .grow, .cat-line.off > .thumb { opacity: .5; }
+.cat-line code, .modal-body code { font-size: .92em; }
+.cat-tools { display: flex; align-items: center; gap: var(--s3); flex: none; }
+@media (max-width: 560px) { .cat-line > .grow { flex-basis: 200px; } .cat-tools { width: 100%; justify-content: space-between; } }
 
 /* Live order board */
 .board { display: grid; grid-template-columns: repeat(6, minmax(188px, 1fr)); gap: 10px; overflow-x: auto; align-items: start; padding-bottom: var(--s3); scroll-snap-type: x proximity; }

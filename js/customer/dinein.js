@@ -10,7 +10,7 @@ Actions.scanOpen = () => {
 const tableName = x => t('table.n', { n: x.name }) + (x.area ? `, ${x.area}` : '');
 const scanTables = v => v.tables.map(x => [x.code, tableName(x)]);
 Changes.scanVenue = el => { $('#f-code').innerHTML = UI.options(scanTables(Venues.get(el.value)), ''); };
-Forms.scan = d => { if (d.who === 'guest' && !Customers.isGuest()) { Customers.signOut(); checkout = null; } else if (d.who === 'me' && Customers.isGuest()) { Customers.signIn(state.customers[0]); checkout = null; } enterTable(d.venue, d.code); };
+Forms.scan = d => { if (d.who === 'guest' && !Customers.isGuest()) { Customers.signOut(); checkout = null; } else if (d.who === 'me' && Customers.isGuest()) { const here = Venues.get(d.venue).city; Customers.signIn(demoAccounts().find(c => c.city === here) || state.customers[0]); checkout = null; } enterTable(d.venue, d.code); };
 function enterTable(venueId, code) {
   const v = Venues.get(venueId); UI.closeModal();
   if (!Tables.enter(v, code)) { UI.toast(t('table.badCode')); return; }

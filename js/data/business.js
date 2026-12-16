@@ -16,6 +16,14 @@ const NOTE_SEED = [
   ['kod-nane', 6, 'call', 'Besplatni period ističe, zadovoljna. Nastavlja isti paket.'], ['pizza-bura', 9, 'call', 'Prethodni račun još nije plaćen, obećali do kraja sedmice.'],
   ['vrbas-grill', 30, 'visit', 'Tražili popust na prvu godinu. Nismo dali, nudimo mjesto na početnoj.'], ['pizza-talija', 3, 'email', 'Pita za cijenu poruka kupcima.'],
 ];
+/** Paid banners: [title, English title, text, English text, drawing, colour] */
+const BANNER_SEED = {
+  'pizzeria-roma': ['Subota je za pizzu', 'Saturday is for pizza', 'Pizzeria Roma peče do ponoći.', 'Pizzeria Roma bakes until midnight.', 'pizza', '#f6c66a'],
+  'brzi-griz': ['Brzi Griz je brz', 'Brzi Griz is fast', 'Topli obrok za pauzu na poslu.', 'A warm meal for your lunch break.', 'wrap', '#a8d5d3'],
+  'kod-nane': ['Ručak kao kod nane', 'Lunch like grandma makes', 'Dolma, klepe i begova čorba.', 'Dolma, klepe and bey\'s soup.', 'dolma', '#c5d6a4'],
+  'neretvanski-tanjir': ['Okusi Neretve', 'Flavours of the Neretva', 'Domaća kuhinja u srcu Mostara.', 'Home cooking in the heart of Mostar.', 'soup', '#e9a27c'],
+  burgeraj: ['Burger za dobro veče', 'A burger for a good evening', 'Sočan, topao i iz Sarajeva.', 'Juicy, warm and made in Sarajevo.', 'burger', '#d6c6ea'],
+};
 /** Daily dishes: [venue, weekdays, name, English name, description, English description, price, drawing] */
 const DAILY_SEED = [
   ['pizzeria-roma', [1, 2, 3, 4, 5], 'Pašta dana i limunada', 'Pasta of the day and lemonade', 'Svaki dan druga pašta, uz domaću limunadu.', 'A different pasta every day, with homemade lemonade.', 11.5, 'pasta'],
@@ -48,20 +56,23 @@ function seedBusiness() {
 
   // Places on the home page bought in the last months.
   const month = n => addMonths(monthStart(), -n), buy = (venueId, kind, back, day, days, price, count) => { const at = addDays(month(back), day) + 11 * 36e5; state.promoRequests.unshift({ id: `qo${venueId.slice(0, 5)}${kind}${back}`, venueId, kind, days, price, status: 'approved', at, answeredAt: at, ...(count ? { count } : {}) }); };
-  buy('pizzeria-roma', 'featured', 1, 6, 30, 89); buy('pizzeria-roma', 'messages', 1, 9, 0, 80, 25); buy('kod-nane', 'featured', 1, 3, 14, 49); buy('soni-han', 'delivery', 1, 11, 14, 35); buy('brzi-griz', 'deals', 1, 8, 14, 35); buy('neretvanski-tanjir', 'featured', 1, 14, 30, 89); buy('pizzeria-roma', 'featured', 2, 5, 30, 89); buy('soni-han', 'featured', 2, 12, 14, 49); buy('kafe-panonika', 'messages', 2, 15, 0, 22.5, 5);
+  buy('pizzeria-roma', 'banner', 1, 10, 14, 99); buy('kod-nane', 'banner', 1, 8, 14, 139); buy('pizzeria-roma', 'featured', 1, 6, 30, 89); buy('pizzeria-roma', 'messages', 1, 9, 0, 80, 25); buy('kod-nane', 'featured', 1, 3, 14, 49); buy('soni-han', 'delivery', 1, 11, 14, 35); buy('brzi-griz', 'deals', 1, 8, 14, 35); buy('neretvanski-tanjir', 'featured', 1, 14, 30, 89); buy('pizzeria-roma', 'featured', 2, 5, 30, 89); buy('soni-han', 'featured', 2, 12, 14, 49); buy('kafe-panonika', 'messages', 2, 15, 0, 22.5, 5);
   // A campaign starts after the one before it. Two more were made by Klopa: a planned gift and one that is paused.
   for (const r of [...state.promoRequests].sort((a, b) => a.at - b.at)) if (r.status === 'approved' && r.kind !== 'messages') { r.from = Math.max(r.at, ...Marketing.all(get(r.venueId), r.kind).map(c => c.at < r.at ? c.to || 0 : 0)); r.to = addDays(r.from, r.days); }
   state.promoRequests.push({ id: 'qk1', venueId: 'kafe-na-obali', kind: 'featured', days: 7, price: 0, by: 'klopa', note: 'Poklon uz novi meni', status: 'approved', at: now - DAY, answeredAt: now - DAY, from: addDays(today, 3), to: addDays(today, 10) }, { id: 'qk2', venueId: 'slatka-coska', kind: 'featured', days: 14, price: 49, note: 'Zatvoreno zbog renoviranja', status: 'approved', at: now - 6 * DAY, answeredAt: now - 6 * DAY, from: now - 6 * DAY, to: now + 8 * DAY, pausedAt: now - 2 * DAY });
+  for (const r of state.promoRequests) if (r.kind === 'banner') { const [title, titleEn, text, textEn, art, color] = BANNER_SEED[r.venueId]; r.banner = { title, titleEn, text, textEn, art, color, photo: null }; if (r.status === 'pending') r.pos = 2; }
+  // Everyone takes the first free position in the row of their town.
+  const placed = []; for (const r of Marketing.all().sort((a, b) => (a.pausedAt ? 1 : 0) - (b.pausedAt ? 1 : 0) || a.from - b.from)) { const busy = placed.filter(c => c.kind === r.kind && c.to > r.from && c.from < r.to && get(c.venueId).city === get(r.venueId).city).map(c => c.pos); r.pos = 1; while (busy.includes(r.pos)) r.pos++; placed.push(r); }
 
   // Visits of the menu: several for every order, plus scans of the codes on tables.
   for (const o of state.orders) {
     const v = get(o.venueId); if (o.source !== 'staff') Track.add(v, 'n', o.createdAt); if (o.type === 'dinein') Track.add(v, 'q', o.createdAt);
     const more = 3 + Math.floor(rnd() * 5); for (let i = 0; i < more; i++) Track.add(v, 'n', o.createdAt);
     if (Subs.has(v, 'reviews') && o.status === 'completed' && rnd() < .16) { Track.add(v, 'r', o.createdAt); if (rnd() < .45) Track.add(v, 'g', o.createdAt); }
-    const kinds = AD_PLACES.filter(k => Marketing.all(v, k).some(c => c.from < o.createdAt && Math.min(c.to, c.pausedAt || Infinity) > o.createdAt)); if (o.source === 'app' && o.type !== 'dinein' && kinds.length && rnd() < .42) { o.via = kinds[Math.floor(rnd() * kinds.length)]; Track.add(v, 'c' + AD_KEY[o.via], o.createdAt); }
+    const kinds = AD_PLACES.filter(k => Marketing.all(v, k).some(c => c.from < o.createdAt && Math.min(c.to, c.pausedAt || Infinity) > o.createdAt)); if (o.source === 'app' && o.type !== 'dinein' && kinds.length && rnd() < .42) { o.via = kinds.includes('banner') && rnd() < .5 ? 'banner' : kinds[Math.floor(rnd() * kinds.length)]; Track.add(v, 'c' + AD_KEY[o.via], o.createdAt); }
   }
   // How many people saw and opened the paid places.
-  for (const c of Marketing.all()) for (let day = startOfDay(c.from); day < Math.min(c.to, c.pausedAt || Infinity, now); day = addDays(day, 1)) { const v = get(c.venueId), views = Math.round((c.kind === 'featured' ? 70 : 45) * (.6 + rnd() * .9)); Track.add(v, 'v' + AD_KEY[c.kind], day, views); Track.add(v, 'c' + AD_KEY[c.kind], day, Math.round(views * (.03 + rnd() * .05))); }
+  for (const c of Marketing.all()) for (let day = startOfDay(c.from); day < Math.min(c.to, c.pausedAt || Infinity, now); day = addDays(day, 1)) { const v = get(c.venueId), views = Math.round(({ banner: 110, featured: 70 }[c.kind] || 45) * (.6 + rnd() * .9)); Track.add(v, 'v' + AD_KEY[c.kind], day, views); Track.add(v, 'c' + AD_KEY[c.kind], day, Math.round(views * (.03 + rnd() * .05))); }
   state.feedback = FEEDBACK_SEED.map(([venueId, days, text, name, phone], i) => ({ id: 'e' + i, venueId, at: now - days * DAY, text, name, phone }));
 
   // Invoices for the finished months.

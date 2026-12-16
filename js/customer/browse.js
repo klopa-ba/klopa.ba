@@ -1,7 +1,12 @@
 'use strict';
 /* Customer: page frame, home with search and filters, venue page, dish modal. */
 
-const Browse = { q: '', city: '', type: '', cuisine: '', open: false, service: '', rating: '', sort: 'top' };
+/* Rules of the filters are in core/categories.js. */
+const Browse = {
+  /** The town a visitor picked. It is saved, so it is still there on the next visit. */
+  get city() { const id = state.guest.town; return byId(state.cities, id)?.active ? id : ''; }, set city(id) { state.guest.town = id; },
+  sort: 'top', ...FILTER_EMPTY(),
+};
 
 /* ---------------- Page frame ---------------- */
 function customerLayout(body) {
@@ -21,12 +26,8 @@ const fold = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '
 
 /** Venues matching all filters, each with the dishes that matched the search. */
 function findVenues() {
-  const b = Browse, q = fold(b.q.trim());
-  const found = Venues.active().map(v => ({ v, dishes: q ? v.items.filter(i => onMenu(v, i) && fold(i.name + ' ' + i.nameEn).includes(q)) : [] })).filter(({ v, dishes }) =>
-    (!b.city || v.city === b.city) && (!b.type || v.type === b.type) && (!b.cuisine || v.cuisines.includes(b.cuisine)) && (!b.open || Venues.isOpen(v)) &&
-    (!b.service || Modules.on(v, b.service)) && (!b.rating || Venues.rating(v).avg >= Number(b.rating)) &&
-    (!q || dishes.length || fold([v.name, Venues.typeName(v), Venues.cityName(v), ...v.cuisines.map(c => L(byId(state.cuisines, c)))].join(' ')).includes(q)));
-  const by = { top: x => Number(Venues.isFeatured(x.v)) * 10 + Venues.rating(x.v).avg, rating: x => Venues.rating(x.v).avg, fast: x => -x.v.prep, fee: x => -(Venues.lowestFee(x.v) ?? 99) }[b.sort];
+  const b = Browse, found = Venues.active().map(v => ({ v, dishes: Filters.match(v, b) })).filter(x => x.dishes);
+  const by = { top: x => Venues.isFeatured(x.v) ? 1000 - Marketing.posOf(x.v, 'featured') : Venues.rating(x.v).avg, rating: x => Venues.rating(x.v).avg, fast: x => -(Facts.minutes(x.v) ?? x.v.prep + 99), fee: x => -(Venues.lowestFee(x.v) ?? 99), near: x => -(Facts.km(x.v) ?? 99) }[b.sort];
   return found.sort((x, y) => Number(Venues.isOpen(y.v)) - Number(Venues.isOpen(x.v)) || by(y) - by(x));
 }
 
@@ -34,58 +35,108 @@ function findVenues() {
 function deliveryFor(v) { const known = Addresses.current(Customers.me(), v.city), zone = known && Venues.delivers(v) ? Venues.zoneAt(v, known.pos) : null; return { zone, out: Boolean(known && !zone && Venues.delivers(v)) }; }
 
 function venueCard(v, dishes = []) {
-  const fav = Customers.me().favorites.includes(v.id), open = Venues.isOpen(v), fee = Venues.lowestFee(v), ride = deliveryFor(v), paid = kind => Marketing.on(v, kind) || Venues.isFeatured(v), free = paid('delivery') && Venues.freeFrom(v), deal = paid('deals') && Promos.shown(v, 'delivery')[0], inside = paid('deals') && Promos.shown(v).find(p => p.where === 'venue'); // in lists an offer is shown only when the venue pays for it
+  const fav = Customers.me().favorites.includes(v.id), open = Venues.isOpen(v), fee = Venues.lowestFee(v), ride = deliveryFor(v), b = Browse, mins = Facts.minutes(v), sale = b.promo && Marketing.deals(v)[0], far = (b.dist || b.sort === 'near') && Facts.km(v), paid = kind => Marketing.on(v, kind) || Venues.isFeatured(v) || (kind === 'delivery' ? b.free : b.promo), free = paid('delivery') && Venues.freeFrom(v), deal = paid('deals') && Promos.shown(v, 'delivery')[0], inside = paid('deals') && Promos.shown(v).find(p => p.where === 'venue'); // in lists an offer is shown only when the venue pays for it, or when the customer asked for offers with a filter
   return `<article class="venue-card ${open ? '' : 'closed'}">${UI.cover(v)}<div class="badges">${Venues.isFeatured(v) ? UI.pill('★ ' + t('venue.featured'), 'amber') : ''}${open ? '' : UI.pill(t('venue.closed'), 'red')}</div>
     ${UI.iconBtn('heart', t(fav ? 'fav.remove' : 'fav.add', { n: v.name }), 'favorite', { id: v.id, cls: fav ? 'on' : '', fill: fav })}
     <div class="body"><div class="row">${UI.venueLogo(v, 'sm')}<div class="grow"><h3><a href="#customer/venue/${v.id}">${esc(v.name)}</a></h3><small>${esc(Venues.typeName(v))}, ${esc(Venues.cityName(v))}</small></div><span class="sm">${UI.stars(Venues.rating(v))}</span></div>
-    <div class="meta"><span>${icon('clock')}${v.prep}–${v.prep + 15} min</span>${fee != null ? ride.out ? `<span>${icon('bike')}${t('zone.notHere')}</span>` : `<span>${icon('bike')}${ride.zone ? km(ride.zone.fee) : t('venue.from', { n: km(fee) })}</span><span>${t('venue.min', { n: km(ride.zone?.min ?? Venues.lowestMin(v)) })}</span>` : `<span>${icon(v.pickup ? 'bag' : 'table')}${t(v.pickup ? 'venue.pickupOnly' : 'venue.tableOnly')}</span>`}${v.dineIn ? `<span>${icon('table')}${t('venue.tableOrder')}</span>` : ''}${Loyalty.isOn(v) ? `<span class="gift">${icon('gift')}${t('venue.loyalty')}</span>` : ''}</div>${free || deal || inside ? `<div class="offers">${free ? `<span>${icon('bike')}${t('free.from', { n: km(free) })}</span>` : ''}${deal ? `<span>${icon('percent')}${Promos.text(deal)}</span>` : ''}${inside ? `<span class="in-venue">${icon('table')}${t('place.venue')}: ${Promos.text(inside)}</span>` : ''}</div>` : ''}
+    <div class="meta"><span>${icon('clock')}${t('venue.about', { n: mins ?? v.prep })}</span>${far ? `<span>${icon('pin')}${String(far).replace('.', isEnglish() ? '.' : ',')} km</span>` : ''}${fee != null ? ride.out ? `<span>${icon('bike')}${t('zone.notHere')}</span>` : `<span>${icon('bike')}${ride.zone ? km(ride.zone.fee) : t('venue.from', { n: km(fee) })}</span><span>${t('venue.min', { n: km(ride.zone?.min ?? Venues.lowestMin(v)) })}</span>` : `<span>${icon(v.pickup ? 'bag' : 'table')}${t(v.pickup ? 'venue.pickupOnly' : 'venue.tableOnly')}</span>`}${v.dineIn ? `<span>${icon('table')}${t('venue.tableOrder')}</span>` : ''}${Loyalty.isOn(v) ? `<span class="gift">${icon('gift')}${t('venue.loyalty')}</span>` : ''}</div>${free || deal || inside || sale ? `<div class="offers">${sale ? `<span>${icon('percent')}${esc(L(sale))} ${km(sale.price)}</span>` : ''}${free ? `<span>${icon('bike')}${t('free.from', { n: km(free) })}</span>` : ''}${deal ? `<span>${icon('percent')}${Promos.text(deal)}</span>` : ''}${inside ? `<span class="in-venue">${icon('table')}${t('place.venue')}: ${Promos.text(inside)}</span>` : ''}</div>` : ''}
     ${dishes.length ? `<p class="hit">${dishes.slice(0, 3).map(d => esc(L(d))).join(', ')}${dishes.length > 3 ? ` +${dishes.length - 3}` : ''}</p>` : ''}</div></article>`;
 }
 
 /** Home page rows that slide sideways. Only venues with an approved, paid place are in them. */
-function adRow(kind, venues) {
-  const list = Marketing.row(kind, venues); if (!list.length) return '';
+function adRow(kind, city) {
+  const list = Marketing.show(kind, city); if (!list.length) return '';
+  if (kind === 'brand') return `<section class="section ad-row brand"><div class="section-head"><h2>${icon(AD_ICON[kind])}${t('home.row.brand')}</h2><small>${t('home.ad')}</small></div><div class="brands" data-keep-scroll="brands" tabindex="0" role="region" aria-label="${t('home.row.brand')}">${list.map(v => `<a class="brand-tile" data-via="brand" data-id="${v.id}" href="#customer/venue/${v.id}">${UI.venueLogo(v)}<span>${esc(v.name)}</span></a>`).join('')}</div></section>`;
   const offer = v => { if (kind === 'delivery') return t('free.from', { n: km(deliveryFor(v).zone?.free || Venues.freeFrom(v)) }); const i = Marketing.deals(v)[0], p = Promos.shown(v, 'delivery')[0]; return kind === 'featured' ? esc(L(v, 'desc')) : i ? `${esc(L(i))} <b class="num">${km(i.price)}</b> <s class="num">${km(i.was)}</s>` : `${Promos.text(p)}: ${esc(p.code)}`; };
   return `<section class="section ad-row ${kind}"><div class="section-head"><h2>${icon(AD_ICON[kind])}${t('home.row.' + kind)}</h2><span class="row nowrap"><small>${t('home.ad')}</small><span class="slide-arrows">${[-1, 1].map(to => `<button type="button" class="icon-btn" data-act="slide" data-id="${kind}" data-to="${to}" aria-label="${t(to < 0 ? 'home.slideBack' : 'home.slideNext')}: ${t('home.row.' + kind)}">${to < 0 ? '‹' : '›'}</button>`).join('')}</span></span></div>
     <div class="slides" id="slides-${kind}" data-keep-scroll="slides-${kind}" tabindex="0" role="region" aria-label="${t('home.row.' + kind)}">${list.map(v => `<a class="slide ${Venues.isOpen(v) ? '' : 'closed'}" data-via="${kind}" data-id="${v.id}" href="#customer/venue/${v.id}">${UI.cover(v)}<span class="slide-body"><span class="row between nowrap"><strong>${esc(v.name)}</strong><span class="sm">${UI.stars(Venues.rating(v))}</span></span><small>${esc(Venues.cityName(v))}${Venues.isOpen(v) ? '' : `, ${t('venue.closed').toLowerCase()}`}</small><span class="slide-offer">${offer(v)}</span></span></a>`).join('')}</div></section>`;
 }
+/** The two rows of categories. Both show only what still leads to a venue; a chosen one stays, so it can be switched off. */
+function catRow(kind, label, body) {
+  return `<div class="food-nav ${kind}"><div class="${kind === 'types' ? 'type-row' : 'food-row'}" id="slides-${kind}" data-keep-scroll="${kind}" role="group" aria-label="${label}">${body}</div><span class="slide-arrows">${[-1, 1].map(to => `<button type="button" class="icon-btn" data-act="slide" data-id="${kind}" data-to="${to}" aria-label="${t(to < 0 ? 'home.slideBack' : 'home.slideNext')}: ${label}">${to < 0 ? '‹' : '›'}</button>`).join('')}</span></div>`;
+}
+function catRows() {
+  const types = Filters.offered('types', Browse), foods = Filters.offered('foods', Browse), attrs = (kind, o) => `aria-pressed="${o.picked}" data-act="filterSet" data-key="${kind}" data-id="${o.x.id}"`, look = o => `${o.picked ? 'active' : ''} ${o.on ? '' : 'none'}`;
+  return (types.length ? catRow('types', t('cat.types'), types.map(o => `<button type="button" id="type-${o.x.id}" class="type-pill ${look(o)}" ${attrs('types', o)}>${art(o.x.art)}${esc(L(o.x))}</button>`).join('')) : '') +
+    (foods.length ? catRow('foods', t('cat.foods'), foods.map(o => `<button type="button" id="food-${o.x.id}" class="food-tile ${look(o)}" title="${esc(L(o.x, 'text'))}" ${attrs('foods', o)}><i>${art(o.x.art)}</i><span>${esc(L(o.x))}</span></button>`).join('')) : '');
+}
+
+/* ---------------- Filters ---------------- */
+const FILTER_STEPS = { rating: ['4', '4.5', '4.8'], dist: ['1', '2', '3', '5'], time: ['30', '45', '60'], prep: ['10', '15', '20', '30'] };
+const stepText = (key, x) => key === 'rating' ? `★ ${isEnglish() ? x : x.replace('.', ',')}+` : t('filter.upTo', { n: key === 'dist' ? `${x} km` : `${x} min` });
+const priceText = x => x === '1' ? t('filter.upTo', { n: km(PRICE_STEPS[0]) }) : x === '2' ? `${km(PRICE_STEPS[0])} – ${km(PRICE_STEPS[1])}` : t('filter.over', { n: km(PRICE_STEPS[1]) });
+const serviceText = s => t(s === 'reservations' ? 'book.filter' : s === 'tables' ? 'type.dinein' : 'type.' + s);
+/** One button that switches a filter on and off. `at` keeps the ids of the page and of the window apart. */
+function filterChip(at, key, id, label, ic = '', off = false) {
+  const b = Browse, on = Array.isArray(b[key]) ? b[key].includes(id) : typeof b[key] === 'boolean' ? b[key] : b[key] === id;
+  return `<button type="button" class="chip ${on ? 'active' : ''}" id="${at}-${key}-${String(id).replace('.', '')}" aria-pressed="${on}" data-act="filterSet" data-key="${key}" data-id="${id}" ${off ? 'disabled' : ''}>${ic ? icon(ic) : ''}${label}</button>`;
+}
+/** Filters next to the button: the most used ones, then everything chosen in the window. */
+function filterBar() {
+  const b = Browse, has = Filters.has, n = Filters.count(b), cut = list => list.filter(Boolean).join('');
+  return `<div class="filters" data-keep-scroll="filters"><button type="button" class="chip filter-open ${n ? 'active' : ''}" id="filters-open" data-act="filtersOpen">${icon('filter')}${t('filter.title')}${n ? ` (${n})` : ''}</button>
+    <select id="home-sort" aria-label="${t('home.sort')}" data-change="browse" data-key="sort">${UI.options(['top', 'rating', 'fast', 'fee', ...(Town.id() ? ['near'] : [])].map(s => [s, t('sort.' + s)]), b.sort)}</select>
+    ${cut([has('open') && filterChip('fq', 'open', 1, t('filter.open'), 'clock'), ...ORDER_WAYS.map(s => filterChip('fq', 'services', s, serviceText(s), SERVICE_ICON[s])), has('free') && filterChip('fq', 'free', 1, t('filter.free'), 'bike'), has('promo') && filterChip('fq', 'promo', 1, t('filter.promo'), 'percent'),
+      ...['rating', 'dist', 'time', 'prep'].map(k => b[k] && filterChip('fq', k, b[k], k === 'rating' || k === 'dist' ? stepText(k, b[k]) : `${t('filter.' + k)} ${stepText(k, b[k])}`, 'x')), ...b.price.map(x => filterChip('fq', 'price', x, priceText(x), 'x')), ...b.cuisines.map(x => filterChip('fq', 'cuisines', x, esc(L(byId(state.cuisines, x))), 'x')), b.halal && filterChip('fq', 'halal', 1, t('filter.halal'), 'x'), ...b.diets.map(x => filterChip('fq', 'diets', x, t('filter.' + x), 'x'))])}</div>`;
+}
+function filterWindow() {
+  const b = Browse, has = Filters.has, n = findVenues().length, box = (label, chips, hint = '') => `<fieldset class="stack tight"><legend class="label">${label}</legend>${hint ? `<p class="sm muted">${hint}</p>` : ''}<div class="chips">${chips}</div></fieldset>`;
+  const steps = (id, key, off = false) => has(id) ? box(t('filter.' + key), FILTER_STEPS[key].map(x => filterChip('fw', key, x, stepText(key, x), '', off)).join(''), off ? t('filter.needAddress') : '') : '', cuisines = has('cuisine') ? Filters.offered('cuisines', b) : [];
+  const quick = [has('open') && filterChip('fw', 'open', 1, t('filter.open'), 'clock'), has('free') && filterChip('fw', 'free', 1, t('filter.free'), 'bike'), has('promo') && filterChip('fw', 'promo', 1, t('filter.promo'), 'percent')].filter(Boolean).join('');
+  const diet = [has('halal') && filterChip('fw', 'halal', 1, t('filter.halal')), ...DIETS.map(d => has(d) && filterChip('fw', 'diets', d, t('filter.' + d)))].filter(Boolean).join('');
+  return `${quick ? box(t('filter.quick'), quick) : ''}${box(t('filter.services'), ORDER_WAYS.map(s => filterChip('fw', 'services', s, serviceText(s), SERVICE_ICON[s])).join(''), t('filter.servicesHint'))}${steps('rating', 'rating')}${steps('distance', 'dist', !Town.id())}
+    ${has('price') ? box(t('filter.price'), ['1', '2', '3'].map(x => filterChip('fw', 'price', x, priceText(x))).join(''), t('filter.priceHint')) : ''}${steps('delivery', 'time')}${steps('prep', 'prep')}
+    ${cuisines.length ? box(t('cat.cuisines'), cuisines.map(o => filterChip('fw', 'cuisines', o.x.id, esc(L(o.x)))).join('')) : ''}${diet ? box(t('filter.diet'), diet, t('filter.dietHint')) : ''}
+    <div class="modal-foot">${UI.btn(t('home.clear'), 'browseClear', { cls: 'light' })}${UI.btn(n ? t('filter.show', { n: plural(n, 'venues') }) : t('home.noneTitle'), 'filtersDone')}</div>`;
+}
+const filtersDrawn = () => { const box = $('#modal').open && $('#modal [data-filters]'); if (!box) return; const id = document.activeElement?.id; box.innerHTML = filterWindow(); if (id) document.getElementById(id)?.focus({ preventScroll: true }); };
+Actions.filtersOpen = () => UI.modal(t('filter.title'), `<div class="stack filter-window" data-filters>${filterWindow()}</div>`);
+Actions.filtersDone = () => { UI.closeModal(); $('#venues')?.scrollIntoView({ behavior: 'smooth' }); };
+Actions.filterSet = d => {
+  const b = Browse, now = b[d.key];
+  b[d.key] = Array.isArray(now) ? now.includes(d.id) ? now.filter(x => x !== d.id) : [...now, d.id] : typeof now === 'boolean' ? !now : now === d.id ? '' : d.id;
+  render(); filtersDrawn();
+};
 Actions.slide = d => { const el = $('#slides-' + d.id); el.scrollBy({ left: Number(d.to) * el.clientWidth * .8, behavior: 'smooth' }); };
 
 Pages.customer.home = () => {
-  const b = Browse, filtering = b.q || b.city || b.type || b.cuisine || b.open || b.service || b.rating, found = findVenues(), rows = b.q || b.type || b.cuisine || b.open || b.service || b.rating ? [] : found.map(x => x.v);
-  const banners = state.banners.filter(x => x.active && (!x.venueId || Venues.active().some(v => v.id === x.venueId)));
+  const b = Browse, town = Town.id(), shown = Town.shown(), ads = Town.ads(), filtering = Filters.any(b), found = findVenues(), name = id => esc(byId(state.cities, id)?.name);
+  const banners = filtering ? '' : Banners.html(ads), rows = filtering ? '' : Marketing.order(ads).map(k => adRow(k, ads)).join('');
   const live = Customers.mine().filter(Orders.isLive).at(-1);
   return `<div class="page">
     ${live ? `<a class="notice green row between" style="margin-bottom:16px" href="#customer/order/${live.id}"><span><strong>${t('home.live', { n: Venues.get(live.venueId).name })}</strong> ${t('track.now.' + trackKey(live))}</span><span class="link">${t('home.track')}</span></a>` : ''}
     <section class="hero"><h1>${t('home.title')}</h1><p>${t('home.sub')}</p>
       <form class="search" data-form="search" role="search"><label>${icon('search')}<span class="sr-only">${t('home.search')}</span><input id="home-q" name="q" data-input="homeSearch" value="${esc(b.q)}" placeholder="${t('home.search')}" autocomplete="off"></label>
-        <label>${icon('pin')}<span class="sr-only">${t('common.city')}</span><select id="home-city" data-change="browse" data-key="city">${UI.options([['', t('home.allCities')], ...state.cities.filter(c => c.active).map(c => [c.id, c.name])], b.city)}</select></label>${UI.submit(t('home.find'))}</form>
+        ${town ? `<button type="button" class="town-btn" data-act="townOpen" aria-label="${t('town.change')}">${icon('pin')}<span><strong>${esc(Town.name())}</strong><small>${esc(Customers.me().address)}</small></span></button>` : `<label>${icon('pin')}<span class="sr-only">${t('common.city')}</span><select id="home-city" data-change="browse" data-key="city">${UI.options([['', t('home.allCities')], ...Town.list().map(c => [c.id, c.name])], b.city)}</select></label>`}${UI.submit(t('home.find'))}</form>
       <button class="scan-link" data-act="scanOpen">${icon('qr')}${t('scan.open')}</button><div class="hero-art">${art('mixed')}</div></section>
-    <div class="type-row">${state.types.slice(0, 5).map(x => `<button class="type-tile ${b.type === x.id ? 'active' : ''}" aria-pressed="${b.type === x.id}" data-act="browseType" data-id="${x.id}">${art(x.art)}${esc(L(x))}</button>`).join('')}</div>
-    <div class="filters" data-keep-scroll="filters">
-      <button class="chip ${b.open ? 'active' : ''}" aria-pressed="${b.open}" data-act="browseOpen">${icon('clock')}${t('home.openNow')}</button>
-      ${['delivery', 'pickup', 'reservations'].map(s => `<button class="chip ${b.service === s ? 'active' : ''}" aria-pressed="${b.service === s}" data-act="browseService" data-id="${s}">${icon({ delivery: 'bike', pickup: 'bag', reservations: 'calendar' }[s])}${t(s === 'reservations' ? 'book.filter' : 'type.' + s)}</button>`).join('')}
-      ${state.types.length > 5 ? `<select aria-label="${t('venue.type')}" data-change="browse" data-key="type">${UI.options([['', t('home.allTypes')], ...state.types.map(x => [x.id, L(x)])], b.type)}</select>` : ''}
-      <select id="home-cuisine" aria-label="${t('home.cuisine')}" data-change="browse" data-key="cuisine">${UI.options([['', t('home.allCuisines')], ...state.cuisines.map(x => [x.id, L(x)])], b.cuisine)}</select>
-      <select id="home-rating" aria-label="${t('home.rating')}" data-change="browse" data-key="rating">${UI.options([['', t('home.anyRating')], ['4.5', '★ 4,5+'], ['4.8', '★ 4,8+']], b.rating)}</select>
-      <select id="home-sort" aria-label="${t('home.sort')}" data-change="browse" data-key="sort">${UI.options(['top', 'rating', 'fast', 'fee'].map(s => [s, t('sort.' + s)]), b.sort)}</select></div>
-    ${!filtering && banners.length ? `<div class="banners" data-keep-scroll="banners">${banners.map(x => `<a class="banner" style="background:${esc(x.color)}" href="${x.venueId ? '#customer/venue/' + x.venueId : '#customer/home'}"><strong>${esc(L(x, 'title'))}</strong><span>${esc(L(x, 'text'))}</span>${art(x.art)}</a>`).join('')}</div>` : ''}
-    ${state.settings.ads.rows.map(k => adRow(k, rows)).join('')}
-    <section class="section"><div class="section-head"><h2>${filtering ? t('home.results') + ' · ' + plural(found.length, 'venues') : t('home.all')}</h2>${filtering ? `<button class="link" data-act="browseClear">${t('home.clear')}</button>` : ''}</div>
-      ${found.length ? `<div class="venue-grid">${found.map(x => venueCard(x.v, x.dishes)).join('')}</div>` : UI.empty(t('home.noneTitle'), t('home.noneText'), UI.btn(t('home.clear'), 'browseClear', { cls: 'light' }))}</section></div>`;
+    ${!town && !Customers.isGuest() ? `<div class="notice row between wrap town-note"><span>${t('town.needAddress')}</span>${UI.btn(t('addr.add'), 'addressOpen', { ic: 'plus', cls: 'light small' })}</div>` : ''}
+    ${catRows()}
+    ${filterBar()}
+    ${town ? '' : `<div class="town-lead"><div class="filters" data-keep-scroll="towns" role="group" aria-label="${t('town.yours')}">${[{ id: '', name: t('home.allCities') }, ...Town.list()].map(c => `<button type="button" class="chip ${b.city === c.id ? 'active' : ''}" aria-pressed="${b.city === c.id}" data-act="townShow" data-id="${c.id}">${c.id ? icon('pin') : ''}${esc(c.name)}</button>`).join('')}</div>${!shown && ads && (banners || rows) ? `<p><strong>${t('town.lead', { n: name(ads) })}</strong> <span class="muted">${t('town.leadText')}</span></p>` : ''}</div>`}
+    ${banners ? `<div class="banners" data-keep-scroll="banners">${banners}</div>` : ''}
+    ${rows}
+    ${!filtering && !shown ? townGroups(found, ads) : `<section class="section" id="venues"><div class="section-head"><h2>${filtering ? esc([...b.foods.map(x => byId(state.foods, x)), ...b.types.map(x => byId(state.types, x))].filter(Boolean).map(x => L(x)).join(', ') || t('home.results')) + ' · ' + plural(found.length, 'venues') : t('town.venues', { n: name(shown) })}</h2>${filtering ? `<button class="link" data-act="browseClear">${t('home.clear')}</button>` : ''}</div>
+      ${found.length ? `<div class="venue-grid">${found.map(x => venueCard(x.v, x.dishes)).join('')}</div>` : filtering ? UI.empty(t('home.noneTitle'), t(town ? 'town.none' : 'home.noneText'), UI.btn(t('home.clear'), 'browseClear', { cls: 'light' })) : UI.empty(t('town.emptyTitle', { n: name(shown) }), t('town.emptyText'), town ? '' : UI.btn(t('home.allCities'), 'townShow', { id: '', cls: 'light' }))}</section>`}</div>`;
 };
+/** All venues, town by town and the starting town first, so a visitor without a town is not lost in one long list. */
+function townGroups(found, first) {
+  const MAX = 6, groups = Town.list().map(c => ({ c, list: found.filter(x => x.v.city === c.id) })).filter(g => g.list.length).sort((a, b) => Number(b.c.id === first) - Number(a.c.id === first));
+  return `<div id="venues">${groups.map(({ c, list }) => `<section class="section"><div class="section-head"><h2>${t('town.venues', { n: esc(c.name) })}</h2><button type="button" class="link" data-act="townShow" data-id="${c.id}" data-list="1">${list.length > MAX ? t('town.allOf', { n: list.length }) : t('town.only')}</button></div><div class="venue-grid">${list.slice(0, MAX).map(x => venueCard(x.v)).join('')}</div></section>`).join('')}</div>`;
+}
+Actions.townShow = d => { Browse.city = d.id; Store.save(); render(); if (d.list) $('#venues')?.scrollIntoView(); };
+
+/* The town follows the chosen address. Another address, or a new one, changes everything on the page. */
+Actions.townOpen = () => { const me = Customers.me(); UI.modal(t('town.title'), `<p class="sm muted">${t('town.text')}</p><div class="stack tight town-list">${me.addresses.map(a => `<button type="button" class="account-row ${a.id === me.addressId ? 'on' : ''}" ${a.id === me.addressId ? 'aria-current="true"' : ''} data-act="townPick" data-id="${a.id}">${icon(ADDRESS_ICON[a.kind])}<span>${addressText(a)}</span>${UI.pill(esc(byId(state.cities, a.city)?.name), a.id === me.addressId ? 'green' : '')}</button>`).join('')}</div><div class="modal-foot">${UI.btn(t('common.back'), 'close', { cls: 'light' })}${UI.btn(t('addr.add'), 'addressOpen', { ic: 'plus' })}</div>`); };
+Actions.townPick = d => { const was = Town.id(); Addresses.use(Customers.me(), d.id); checkout = null; Store.save(); UI.closeModal(); render(); UI.toast(Town.id() === was ? t('addr.saved') : t('town.showing', { n: Town.name() })); };
 
 /** Counts every paid place once per visit, so the venue and Admin see how many people saw it. */
 const adSeen = new Set();
-Mounted['customer/home'] = () => { const fresh = $$('[data-via]').filter(el => !adSeen.has(el.dataset.via + el.dataset.id)); for (const el of fresh) { adSeen.add(el.dataset.via + el.dataset.id); Track.add(Venues.get(el.dataset.id), 'v' + AD_KEY[el.dataset.via]); } if (fresh.length) Store.save(); };
+Mounted['customer/home'] = () => { $$('.food-nav').forEach(nav => { nav.classList.remove('fits'); nav.classList.toggle('fits', nav.firstElementChild.scrollWidth <= nav.clientWidth); }); const fresh = $$('[data-via]').filter(el => !adSeen.has(el.dataset.via + el.dataset.id)); for (const el of fresh) { adSeen.add(el.dataset.via + el.dataset.id); Track.add(Venues.get(el.dataset.id), 'v' + AD_KEY[el.dataset.via]); } if (fresh.length) Store.save(); };
 
 Inputs.homeSearch = el => { Browse.q = el.value; render(); };
 Forms.search = d => { Browse.q = d.q; render(); $('.section')?.scrollIntoView({ behavior: 'smooth' }); };
-Changes.browse = el => { Browse[el.dataset.key] = el.value; render(); };
-Actions.browseType = d => { Browse.type = Browse.type === d.id ? '' : d.id; render(); };
-Actions.browseOpen = () => { Browse.open = !Browse.open; render(); };
-Actions.browseService = d => { Browse.service = Browse.service === d.id ? '' : d.id; render(); };
-Actions.browseClear = () => { Object.assign(Browse, { q: '', city: '', type: '', cuisine: '', open: false, service: '', rating: '' }); render(); };
+Changes.browse = el => { Browse[el.dataset.key] = el.value; if (el.dataset.key === 'city') Store.save(); render(); };
+Actions.browseClear = () => { Object.assign(Browse, FILTER_EMPTY()); render(); filtersDrawn(); };
 Actions.favorite = d => {
   const me = Customers.me(), on = me.favorites.includes(d.id);
   me.favorites = on ? me.favorites.filter(x => x !== d.id) : [...me.favorites, d.id];
@@ -121,6 +172,7 @@ Pages.customer.venue = id => {
   const sections = v.categories.map(c => ({ c, items: v.items.filter(i => i.cat === c.id && (!i.daily || q && onMenu(v, i)) && hit(i)) })).filter(s => s.items.length), h = Venues.hoursOn(v, Date.now());
   const inCart = state.cart.venueId === v.id && Cart.count(), table = Tables.session(v.id);
   return `<div class="page ${table ? 'at-table' : ''}"><a class="back" href="#customer/home">${icon('back')}${t('venue.backHome')}</a>${table ? tableBar(v, table) : ''}
+    ${!table && !Town.has(v) ? `<p class="notice amber town-note">${t('town.other', { a: esc(Venues.cityName(v)), b: esc(Town.name()) })}</p>` : ''}
     <div class="venue-hero">${UI.cover(v)}</div>
     <div class="venue-top"><div class="row between"><span>${UI.venueLogo(v)}</span><div class="row" style="align-self:end">${UI.iconBtn('link', t('venue.share'), 'shareVenue', { id: v.id })}${UI.iconBtn('heart', t(fav ? 'fav.remove' : 'fav.add', { n: v.name }), 'favorite', { id: v.id, cls: fav ? 'on' : '', fill: fav })}</div></div>
       <div class="stack tight"><div class="row wrap"><h1>${esc(v.name)}</h1>${UI.openPill(v)}${Venues.isFeatured(v) ? UI.pill('★ ' + t('venue.featured'), 'amber') : ''}</div><p>${esc(L(v, 'desc'))}</p>

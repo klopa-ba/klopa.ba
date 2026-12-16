@@ -96,6 +96,8 @@ input[type=file] { max-width: 100%; }
 .field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: var(--s4); }
 .form-error { color: var(--danger); font-size: var(--fs-sm); font-weight: 600; }
 .form-error:empty { display: none; }
+.check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 178px), 1fr)); gap: 2px var(--s4); }
+.check-grid small { color: var(--muted); }
 .checks { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); }
 .check { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-sm); min-height: 32px; cursor: pointer; }
 .check input, .option input { width: 18px; height: 18px; accent-color: var(--accent); flex: none; margin: 0; }

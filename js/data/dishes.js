@@ -36,8 +36,13 @@ const OPTION_GROUPS = [
 ];
 
 /* Labels a venue can put on a dish: [bs, en, pill colour] */
-const DISH_LABELS = { hot: ['Ljuto', 'Hot', 'red'], vege: ['Bez mesa', 'Meat-free', 'green'], fresh: ['Novo', 'New', 'blue'], big: ['Za dvoje', 'For two', 'amber'] };
-const LABEL_SEED = { hot: 'diavola,sudzukice,kungpao,curry,tomyum,wedges,krilca', vege: 'margarita,fourcheese,vege,pesto,gnocchi,falafel,vegeburger,noodlesveg,povrce,sirnica,zeljanica,krompirusa,tikvenjaca', fresh: 'gnocchi,quesadilla,teriyaki,trilece', big: 'mijesano' };
+const DISH_LABELS = { hot: ['Ljuto', 'Hot', 'red'], vege: ['Vegetarijansko', 'Vegetarian', 'green'], vegan: ['Vegansko', 'Vegan', 'green'], gf: ['Bez glutena', 'Gluten-free', 'blue'], fresh: ['Novo', 'New', 'blue'], big: ['Za dvoje', 'For two', 'amber'] };
+const LABEL_SEED = { hot: 'diavola,sudzukice,kungpao,curry,tomyum,wedges,krilca', vege: 'margarita,fourcheese,vege,pesto,gnocchi,sirnica,zeljanica,krompirusa,tikvenjaca,shopska,grcka,granola,avotost', vegan: 'povrce,sezonska,noodlesveg,falafel,vegeburger', gf: 'file,biftek,teleca,shopska,sezonska,grcka,povrce,pastrmka,losos', fresh: 'gnocchi,quesadilla,teriyaki,trilece', big: 'mijesano' };
+
+/** Food category of a dish where its drawing is not enough. '-' = a side dish, not in any category. */
+const FOOD_FIX = { somuns: '-', povrce: '-', ajvars: '-', kajmaks: '-', tostm: 'sandwiches', ribljac: 'seafood', tomyum: 'asian_food', miso: 'asian_food' };
+/** Allergens that a dish with this label cannot have. */
+const LABEL_STOPS = { vege: ['f', 'r'], vegan: ['m', 'e', 'f', 'r'], gf: ['g'] };
 
 /* Ingredients a guest can leave out: "bs:en" pairs. */
 const PART_TEXT = `
@@ -91,7 +96,7 @@ diavola|pizza|pizza:ham|Diavola|Diavola|9|g,m|pizzaSize,pizzaExtras|Ljuti sudžu
 bosanska|pizza|pizza:ham|Bosanska|Bosnian|9.5|g,m|pizzaSize,pizzaExtras|Suho meso, kajmak i pečena paprika|Smoked beef, kajmak and roasted pepper
 vege|pizza|pizza:veg|Vegetarijana|Vegetarian|8.5|g,m|pizzaSize,pizzaExtras|Tikvice, paprika, šampinjoni, kukuruz i masline|Courgette, pepper, mushrooms, sweetcorn and olives
 tuna|pizza|pizza:veg|Tuna|Tuna|9|g,m,f|pizzaSize,pizzaExtras|Tunjevina, crveni luk, masline i sir|Tuna, red onion, olives and cheese
-calzone|pizza|burek|Calzone|Calzone|9|g,m,e|pizzaExtras|Preklopljena pizza sa šunkom, sirom i gljivama|Folded pizza with ham, cheese and mushrooms
+calzone|pizza|pizza:calzone|Calzone|Calzone|9|g,m,e|pizzaExtras|Preklopljena pizza sa šunkom, sirom i gljivama|Folded pizza with ham, cheese and mushrooms
 carbonara|pasta|pasta|Špagete carbonara|Spaghetti carbonara|10|g,m,e||Goveđa slanina, žumanjak i parmezan|Beef bacon, egg yolk and parmesan
 bolognese|pasta|pasta:red|Tagliatelle bolognese|Tagliatelle bolognese|10.5|g,m,e,c||Juneći ragu kuhan četiri sata|Beef ragù cooked for four hours
 pesto|pasta|pasta:green|Penne s pestom|Penne with pesto|9.5|g,m,n||Domaći pesto od bosiljka i oraha|House pesto with basil and walnuts
@@ -102,7 +107,7 @@ pljeska|grill|steak|Pljeskavica|Pljeskavica|8|g|grillExtras|Ručno oblikovana ju
 sudzukice|grill|cevapi:dark|Sudžukice|Sudžukice|8|g|grillExtras|Dimljene i začinjene, s roštilja na ćumur|Smoked and spiced, grilled on charcoal
 raznjici|grill|skewer|Pileći ražnjići|Chicken skewers|9|g|grillExtras|Marinirana piletina, paprika i luk|Marinated chicken, pepper and onion
 file|grill|chicken|Pileći file na žaru|Grilled chicken fillet|9.5||grillExtras|Uz grilovano povrće|With grilled vegetables
-teleca|grill|steak|Teletina ispod sača|Veal under the bell|18|||Sporo pečena, s mladim krompirom|Slow-roasted, with new potatoes
+teleca|grill|roast|Teletina ispod sača|Veal under the bell|18|||Sporo pečena, s mladim krompirom|Slow-roasted, with new potatoes
 mijesano|grill|mixed|Miješano meso|Mixed grill|16|g|grillExtras|Ćevapi, pljeskavica, ražnjić, sudžukice i prilog|Ćevapi, patty, skewer, sudžukice and a side
 biftek|grill|steak|Biftek|Beef fillet|28|m||200 g junećeg filea, maslac i začinsko bilje|200 g beef fillet, butter and herbs
 punjena|grill|steak|Punjena pljeskavica|Stuffed pljeskavica|10|g,m|grillExtras|Punjena topljenim sirom i suhim mesom|Stuffed with melted cheese and smoked beef
@@ -115,7 +120,7 @@ bosanski|cooked|stew|Bosanski lonac|Bosnian pot|10|c||Junetina i povrće, krčka
 japrak|cooked|dolma|Japrak|Japrak|9|m||Listovi vinove loze punjeni mesom i rižom|Vine leaves stuffed with meat and rice
 grah|cooked|stew|Grah sa suhim mesom|Beans with smoked beef|7.5|g,c||Kuhan polako, sa somunom|Slow-cooked, with flatbread
 klepe|cooked|klepe|Klepe|Klepe dumplings|9|g,m,e||Tijesto punjeno mesom, pavlaka i bijeli luk|Meat dumplings with sour cream and garlic
-musaka|cooked|lasagne|Musaka od krompira|Potato moussaka|8.5|m,e||Slojevi krompira i mljevenog mesa|Layers of potato and minced beef
+musaka|cooked|lasagne:musaka|Musaka od krompira|Potato moussaka|8.5|m,e||Slojevi krompira i mljevenog mesa|Layers of potato and minced beef
 shopska|salads|salad|Šopska salata|Shopska salad|5|m||Paradajz, krastavac, paprika i sir|Tomato, cucumber, pepper and cheese
 sezonska|salads|salad|Sezonska salata|Seasonal salad|4|||Svježe povrće s pijace|Fresh vegetables from the market
 cezar|salads|salad|Cezar salata|Caesar salad|9|g,m,e,f,u||Piletina, krutoni, parmezan i dresing|Chicken, croutons, parmesan and dressing
@@ -133,17 +138,17 @@ bbq|burgers|burger|BBQ dimljeni|Smoky BBQ|10.5|g,m,t,u|burgerSize,burgerExtras,s
 kajmakburger|burgers|burger:cheese|Kajmak burger|Kajmak burger|10|g,m,t|burgerSize,burgerExtras,sauces|Travnički kajmak, ajvar i pečena paprika|Travnik kajmak, ajvar and roasted pepper
 chickenburger|burgers|burger|Hrskava piletina|Crispy chicken|8.5|g,e,t,u|burgerExtras,sauces|Panirani pileći file i kupus salata|Breaded chicken fillet and coleslaw
 vegeburger|burgers|burger:green|Vege burger|Veggie burger|8.5|g,t,c|burgerExtras,sauces|Pljeskavica od leblebija i povrća|Chickpea and vegetable patty
-doner|wraps|wrap|Doner u lepinji|Doner in flatbread|7|g,m|sauces|Teleće i pureće meso, svježa salata i sos|Veal and turkey, fresh salad and sauce
-durum|wraps|wrap|Durum|Dürüm|7.5|g,m|sauces|Tanka tortilja, meso s ražnja i povrće|Thin wrap, meat from the spit and vegetables
+doner|wraps|wrap:doner|Doner u lepinji|Doner in flatbread|7|g,m|sauces|Teleće i pureće meso, svježa salata i sos|Veal and turkey, fresh salad and sauce
+durum|wraps|wrap:doner|Durum|Dürüm|7.5|g,m|sauces|Tanka tortilja, meso s ražnja i povrće|Thin wrap, meat from the spit and vegetables
 tortilja|wraps|wrap|Pileća tortilja|Chicken tortilla|7.5|g,m|spice,sauces|Piletina, kukuruz, sir i salata|Chicken, sweetcorn, cheese and lettuce
 falafel|wraps|wrap:green|Falafel tortilja|Falafel wrap|6.5|g,t|sauces|Domaći falafel, humus i svježe povrće|Homemade falafel, hummus and vegetables
-quesadilla|wraps|burek|Quesadilla|Quesadilla|8|g,m|spice|Topljeni sir, piletina i paprika|Melted cheese, chicken and peppers
-donertanjir|wraps|mixed|Doner tanjir|Doner plate|10|g,m|sauces|Meso, pomfrit, salata i lepinja|Meat, fries, salad and flatbread
+quesadilla|wraps|wrap|Quesadilla|Quesadilla|8|g,m|spice|Topljeni sir, piletina i paprika|Melted cheese, chicken and peppers
+donertanjir|wraps|mixed:doner|Doner tanjir|Doner plate|10|g,m|sauces|Meso, pomfrit, salata i lepinja|Meat, fries, salad and flatbread
 nuggets|wraps|nuggets|Pileći medaljoni|Chicken nuggets|7|g,e|sauces|Osam komada, hrskavi|Eight pieces, crispy
 krilca|wraps|wings|Pileća krilca|Chicken wings|9|s|spice,sauces|Deset komada u glazuri|Ten glazed pieces
 pomfrit|sides|fries|Pomfrit|French fries|3||sauces|Hrskav, s morskom solju|Crispy, with sea salt
 wedges|sides|fries|Krompir kriške|Potato wedges|4||sauces|Pečene s ljutom paprikom|Baked with hot paprika
-onionrings|sides|nuggets|Kolutići luka|Onion rings|4.5|g,e|sauces|Pohovani, deset komada|Battered, ten pieces
+onionrings|sides|nuggets:rings|Kolutići luka|Onion rings|4.5|g,e|sauces|Pohovani, deset komada|Battered, ten pieces
 povrce|sides|salad|Grilovano povrće|Grilled vegetables|5|||Tikvica, paprika i patlidžan|Courgette, pepper and aubergine
 ajvars|sides|sauce|Domaći ajvar|Homemade ajvar|2.5|||Od pečene crvene paprike|From roasted red peppers
 kajmaks|sides|sauce:white|Kajmak|Kajmak|3|m||Mladi, sa Vlašića|Young, from Vlašić
@@ -156,13 +161,13 @@ curry|asian|rice:curry|Zeleni curry|Green curry|12|f,m|spice|Piletina, kokosovo 
 teriyaki|asian|rice|Teriyaki piletina|Teriyaki chicken|11.5|s,t|spice|Glazirana piletina, sezam i riža|Glazed chicken, sesame and rice
 friedrice|asian|rice|Pržena riža s jajima|Egg fried rice|8|e,s|spice|Riža, jaja, grašak i mrkva|Rice, egg, peas and carrot
 shrimp|asian|noodles|Rezanci sa škampima|Prawn noodles|15|g,s,r|spice|Škampi, đumbir i mladi luk|Prawns, ginger and spring onion
-springrolls|asian|nuggets|Proljetne rolnice|Spring rolls|6|g,s||Četiri komada, s povrćem|Four pieces, with vegetables
+springrolls|asian|nuggets:rolls|Proljetne rolnice|Spring rolls|6|g,s||Četiri komada, s povrćem|Four pieces, with vegetables
 tomyum|soups|soup:red|Tom yum|Tom yum|7|f,r|spice|Ljuto-kisela supa s gljivama|Hot and sour soup with mushrooms
 miso|soups|soup|Miso supa|Miso soup|5|s,f||Tofu, alge i mladi luk|Tofu, seaweed and spring onion
 pastrmka|fish|fish|Pastrmka na žaru|Grilled trout|14|f|fishSide|Iz hladne Bune, s bijelim lukom|From the cold Buna river, with garlic
 brancin|fish|fish|Brancin|Sea bass|19|f|fishSide|Cijela riba, maslinovo ulje i limun|Whole fish, olive oil and lemon
 orada|fish|fish|Orada|Sea bream|18|f|fishSide|Na žaru, s ružmarinom|Grilled, with rosemary
-lignje|fish|nuggets|Lignje na žaru|Grilled squid|17|f|fishSide|S tartar sosom|With tartare sauce
+lignje|fish|nuggets:squid|Lignje na žaru|Grilled squid|17|f|fishSide|S tartar sosom|With tartare sauce
 losos|fish|fish:pink|File lososa|Salmon fillet|21|f,m|fishSide|Maslac, kopar i limun|Butter, dill and lemon
 omlet|breakfast|eggs|Omlet sa sirom|Cheese omelette|5.5|e,m,g||Tri jaja, sir i svježi hljeb|Three eggs, cheese and fresh bread
 bosdorucak|breakfast|eggs|Bosanski doručak|Bosnian breakfast|9|g,m,e||Jaja, suho meso, sir, kajmak i somun|Eggs, smoked beef, cheese, kajmak and somun

@@ -7,7 +7,7 @@ const Store = {
 
   load() {
     try { state = JSON.parse(localStorage.getItem(this.key)); this.rev = localStorage.getItem(this.revKey); } catch { state = null; }
-    if (!state || state.version !== 12) { this.first = !state; this.reset(); return; }
+    if (!state || state.version !== 17) { this.first = !state; this.reset(); return; }
     if (this.freshen()) this.save(); Subs.sync();
   },
   save() {
@@ -35,7 +35,7 @@ const Store = {
       for (const o of state.orders) { o.createdAt = shift(o.createdAt); o.scheduled = shift(o.scheduled); o.paidAt = shift(o.paidAt); o.history.forEach(h => { h.at = shift(h.at); }); o.notes?.forEach(n => { n.at = shift(n.at); }); }
       for (const list of [state.reviews, state.complaints, state.promoRequests, state.calls, state.messages, state.alerts, state.abuse]) list.forEach(x => { x.at = shift(x.at); });
       state.reviews.forEach(r => { r.repliedAt = shift(r.repliedAt); }); for (const x of [...state.complaints, ...state.promoRequests, ...state.abuse]) x.answeredAt = shift(x.answeredAt);
-      for (const r of state.promoRequests) for (const k of ['from', 'to', 'pausedAt', 'stopped']) if (r[k]) r[k] = shift(r[k]);
+      for (const r of state.promoRequests) for (const k of ['from', 'to', 'pausedAt', 'stopped', 'want']) if (r[k]) r[k] = shift(r[k]);
       for (const b of state.bookings) { b.at = shift(b.at); b.createdAt = shift(b.createdAt); b.answeredAt = shift(b.answeredAt); }
       state.feedFrom = shift(state.feedFrom); for (const k in state.seen) state.seen[k] = shift(state.seen[k]);
       for (const x of state.customers) x.joined = shift(x.joined);

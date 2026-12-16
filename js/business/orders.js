@@ -18,7 +18,7 @@ function workspaceLayout(body) {
     ['home', 'grid', 'adm.dashboard'],
     ['navg.shops'], ['venues', 'store', 'adm.venues', state.venues.filter(x => x.status === 'pending').length + Asks.waiting().length], ['invoices', 'receipt', 'adm.invoices', state.invoices.filter(i => Billing.status(i) === 'overdue').length], ['plans', 'tags', 'adm.plans'],
     ['navg.guests'], ['orders', 'board', 'adm.orders'], ['customers', 'users', 'adm.customers'], ['complaints', 'flag', 'adm.complaints', state.complaints.filter(x => x.status === 'open').length],
-    ['navg.front'], ['marketing', 'megaphone', 'adm.marketing', [...state.promoRequests, ...state.abuse].filter(x => ['pending', 'open'].includes(x.status)).length], ['promotions', 'image', 'ban.banners'], ['catalog', 'menu', 'adm.catalog'],
+    ['navg.front'], ['marketing', 'megaphone', 'adm.marketing', [...state.promoRequests, ...state.abuse].filter(x => ['pending', 'open'].includes(x.status)).length], ['catalog', 'menu', 'adm.catalog'],
     ['navg.system'], ['settings', 'gear', 'adm.settings'],
   ]).filter(x => x.length === 1 || !biz || Modules.inMenu(v, x[0])).filter((x, i, all) => x.length > 1 || all[i + 1]?.length > 1), here = { invoice: biz ? 'billing' : 'invoices', venue: 'venues' }[Route.page] || Route.page;
   return `<div class="workspace ${biz && Route.page === 'orders' ? 'rail' : ''}" id="workspace"><button class="scrim" data-act="navToggle" aria-label="${t('common.close')}" tabindex="-1"></button>
