@@ -59,10 +59,27 @@ function orderDetails(v, x) {
 }
 
 /** The whole order on one page: dishes, address, time, note and total. At a table only the dishes and the total. */
+// Compare the exact basket displayed to the customer with the latest shared demo state.
+let lastQuote;
+function cartQuote() {
+  if (!Cart.venue || !Cart.count()) return null;
+  const details = state.cart.lines.map(l => Cart.detail(l));
+  const { fee, total, min, zone, promoCut, discount } = Cart.totals();
+  return { total, key: JSON.stringify([state.customerId, state.cart, Cart.address, fee, min, zone, promoCut, discount, total, details.map(i => i && [i.unit, i.options])]) };
+}
+function confirmQuote() {
+  const v = Cart.venue, before = lastQuote;
+  if (v && v.status === 'active' && Cart.services(v).includes(state.cart.type) && before && cartQuote()?.key === before.key && state.cart.lines.every(l => Cart.detail(l))) return true;
+  Cart.prune(); Store.save(); render();
+  const after = cartQuote();
+  UI.modal(t('mix.changed'), `<p>${t('mix.check')}</p>${before && after ? `<h2>${km(before.total)} → ${km(after.total)}</h2>` : ''}${UI.btn(t('mix.review'),'close')}`);
+  return false;
+}
 Pages.customer.cart = () => {
+  lastQuote = cartQuote();
   if (!Cart.count()) return `<div class="page narrow"><h1 class="page-title">${t('nav.cart')}</h1>${UI.empty(t('cart.emptyTitle'), t('cart.emptyText'), `<a class="btn" href="#customer/home">${t('cart.browse')}</a>`, 'wrap')}</div>`;
   const v = Cart.venue, x = Cart.totals(), me = Customers.me(), atTable = state.cart.type === 'dinein', onlyTable = needsTable(v), guest = !atTable && Customers.isGuest(), online = !atTable && !guest, delivery = state.cart.type === 'delivery';
-  const blocked = atTable ? '' : Customers.isBlocked(me.phone) ? t('checkout.blocked') : !v.accepting ? t('venue.pausedNotice') : onlyTable, tag = online ? 'form' : 'div'; // the sign-in box is a form of its own
+  const blocked = atTable ? '' : Customers.isBlocked(me.phone) ? t('checkout.blocked') : v.paused?.includes(state.cart.type) ? t('type.'+state.cart.type)+' · '+t('mix.paused') : !v.accepting ? t('venue.pausedNotice') : onlyTable, tag = online ? 'form' : 'div'; // the sign-in box is a form of its own
   return `<div class="page"><a class="back" href="#customer/venue/${v.id}">${icon('back')}${t('cart.backTo', { n: esc(v.name) })}</a><h1 class="page-title">${t(atTable ? 'nav.cart' : 'checkout.title')}</h1>${blocked ? `<p class="notice red" style="margin-bottom:16px">${blocked}</p>` : ''}<${tag} class="two-col" ${online ? 'data-form="placeOrder" novalidate' : ''}><div class="stack">
     <section class="panel">${state.cart.lines.map((l, n) => { const d = Cart.detail(l); return `<div class="cart-line">${UI.thumb(d.item)}<div class="grow"><h3>${esc(L(d.item))}</h3><small>${itemExtras({ options: d.options, without: d.without, note: l.note })}</small><div class="row"><strong class="num">${km(d.unit * l.qty)}</strong><button type="button" class="link" data-act="openDish" data-venue="${v.id}" data-line="${n}">${t('common.edit')}</button></div></div><div class="stepper"><button type="button" data-act="cartQty" data-n="${n}" data-step="-1" aria-label="${t(l.qty === 1 ? 'common.remove' : 'common.less')}: ${esc(L(d.item))}">${l.qty === 1 ? '×' : '−'}</button><b>${l.qty}</b><button type="button" data-act="cartQty" data-n="${n}" data-step="1" aria-label="${t('common.more')}: ${esc(L(d.item))}">+</button></div></div>`; }).join('')}
       <div class="row between" style="padding-top:12px"><a class="link" href="#customer/venue/${v.id}">${t('cart.addMore')}</a><button type="button" class="link" data-act="cartClear">${t('cart.clear')}</button></div></section>
@@ -78,13 +95,14 @@ Actions.changeNote = d => { checkoutDraft().changeFrom = Number(d.n); render(); 
 const cartItems = (lines = state.cart.lines, v = Cart.venue, type = state.cart.type) => lines.map(l => { const i = Cart.detail(l, v, type); return { itemId: i.item.id, name: i.item.name, nameEn: i.item.nameEn, qty: l.qty, unit: i.unit, options: i.options.map(o => ({ name: o.name, nameEn: o.nameEn, price: o.price, ...(o.extra ? { extra: true } : {}) })), without: i.without.map(p => ({ name: p.name, nameEn: p.nameEn })), note: l.note, choices: l.choices }; });
 
 Forms.placeOrder = (d, form) => {
+  if (!confirmQuote()) return;
   const v = Cart.venue, me = Customers.me(), x = v && Cart.price(v, state.cart.type, state.cart.lines, Cart.pos, state.cart.code, me, state.cart.reward), c = checkoutDraft(), delivery = state.cart.type === 'delivery';
-  if (!v || !v.accepting || x.missing || needsTable(v) || state.cart.type === 'dinein' || Customers.isGuest()) { render(); return; }
+  if (!v || !v.accepting || v.paused?.includes(state.cart.type) || x.missing || needsTable(v) || state.cart.type === 'dinein' || Customers.isGuest()) { render(); return; }
   if (Customers.isBlocked(me.phone)) return formError(form, t('checkout.blocked'));
   if (delivery && !x.zone) return formError(form, t(x.noPin ? 'error.noAddress' : 'error.zone'));
   if (x.promoError) return formError(form, t(x.promoError, { n: km(Promos.find(v, state.cart.code)?.min || 0) }));
   const later = c.when === 'later', change = c.needChange ? parseMoney(d.changeFrom) : null;
-  if (later && !Number(d.slot)) return formError(form, t('error.slot'));
+  if (later && (!Venues.slots(v).includes(Number(d.slot)) || state.cart.lines.some(l => { const item = byId(v.items,l.itemId); return item.daily && !item.daily.includes(new Date(Number(d.slot)).getDay()); }))) return formError(form, t('error.slot'));
   if (!later && !Venues.isOpen(v)) { render(); return; }
   if (c.needChange && !(change >= x.total)) return formError(form, t('error.change', { n: km(x.total) }));
   const items = cartItems();

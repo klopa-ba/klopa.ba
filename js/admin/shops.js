@@ -17,15 +17,15 @@ Actions.askAnswer = d => { const r = byId(state.planRequests, d.id), v = Venues.
 
 Pages.admin.venues = () => {
   const f = AdminVenues, q = fold(f.q.trim()), key = monthKey(Date.now()), pending = state.venues.filter(v => v.status === 'pending'), asks = Asks.waiting(), counts = Object.entries(ATTENTION).map(([k, test]) => [k, state.venues.filter(test).length]);
-  const list = state.venues.filter(v => (!f.city || v.city === f.city) && (!f.pack || (Subs.package(v) || 'custom') === f.pack) && (!f.status || v.status === f.status) && (!f.only || ATTENTION[f.only](v)) && (!q || fold([v.name, v.owner, v.phone, v.crm.person, v.crm.company, v.crm.email].join(' ')).includes(q)));
+  const list = state.venues.filter(v => (!f.channel || selectedChannels(v).includes(f.channel)) && (!f.visibility || (v.listed===false?'link':'listed')===f.visibility) && (!f.city || v.city === f.city) && (!f.pack || (Subs.package(v) || 'custom') === f.pack) && (!f.status || v.status === f.status) && (!f.only || ATTENTION[f.only](v)) && (!q || fold([v.name, v.owner, v.phone, v.crm.person, v.crm.company, v.crm.email].join(' ')).includes(q)));
   const sel = (k, label, opts) => `<select class="input" id="av-${k}" aria-label="${label}" data-change="adminVenues" data-key="${k}">${UI.options([['', label], ...opts], f[k])}</select>`, link = v => `#admin/venue/${v.id}`;
-  return workTitle(t('adm.venues'), plural(Venues.active().length, 'venues'), UI.btn(t('adm.addVenue'), 'venueAdd', { ic: 'plus' })) +
+  return requestQueue() + workTitle(t('adm.venues'), plural(Venues.active().length, 'venues'), UI.btn(t('adm.addVenue'), 'venueAdd', { ic: 'plus' })) +
     (pending.length ? `<section class="panel spaced attention"><h2 style="margin-bottom:8px">${t('adm.pending')} ${UI.count(pending.length)}</h2>${pending.map(v => `<div class="list-line wrap">${UI.venueLogo(v, 'sm')}<div class="grow" style="min-width:190px"><strong>${esc(v.name)}</strong><br><small>${esc(Venues.typeName(v))}, ${esc(Venues.cityName(v))}. ${esc(v.owner)}, ${esc(v.phone)}. ${t('adm.plan')}: ${esc(Subs.text(v))}</small></div>${UI.btn(t('adm.approve'), 'venueStatus', { id: v.id, to: 'active', cls: 'green small' })}${UI.btn(t('board.reject'), 'venueStatus', { id: v.id, to: 'rejected', cls: 'danger small' })}<a class="btn light small" href="${link(v)}">${t('common.details')}</a></div>`).join('')}</section>` : '') +
     (asks.length ? `<section class="panel spaced attention"><div class="panel-head" style="margin-bottom:4px"><div><h2>${t('ask.title')} ${UI.count(asks.length)}</h2><p>${t('ask.sub')}</p></div></div>${asks.map(r => askRow(r)).join('')}</section>` : '') +
     `<div class="filter-bar">${UI.segment([['', t('cust.all')], ...counts.map(([k, n]) => [k, `${t('attn.' + k)} (${n})`])], f.only, 'venuesOnly')}</div>
-    <div class="filter-bar"><input class="input grow" id="av-q" type="search" data-input="adminVenues" data-key="q" value="${esc(f.q)}" placeholder="${t('adm.searchVenues')}" aria-label="${t('adm.searchVenues')}">${sel('city', t('home.allCities'), state.cities.map(c => [c.id, c.name]))}${sel('pack', t('adm.allPacks'), [...state.settings.packages.map(p => [p.id, L(p)]), ['custom', t('sub.custom')]])}${sel('status', t('adm.allStatuses'), Object.keys(venueTone).map(s => [s, t('vstatus.' + s)]))}</div>` +
+    <div class="filter-bar"><input class="input grow" id="av-q" type="search" data-input="adminVenues" data-key="q" value="${esc(f.q)}" placeholder="${t('adm.searchVenues')}" aria-label="${t('adm.searchVenues')}">${sel('channel',t('mix.allServices'),channels.map(k=>[k,serviceTitle(k)]))}${sel('visibility',t('mix.visibility'),[['listed',t('mix.listed')],['link',t('mix.direct')]])}${sel('city', t('home.allCities'), state.cities.map(c => [c.id, c.name]))}${sel('pack', t('adm.allPacks'), [...state.settings.packages.map(p => [p.id, L(p)]), ['custom', t('sub.custom')]])}${sel('status', t('adm.allStatuses'), Object.keys(venueTone).map(s => [s, t('vstatus.' + s)]))}</div>` +
     UI.table([t('order.venue'), t('adm.plan'), '>' + t('sub.monthly'), '>' + monthName(key), '>' + t('crm.owed'), t('crm.last'), t('common.status'), ''], list.map(v => { const owed = Billing.owed(v), late = Billing.late(v), last = Crm.last(v), bill = v.status === 'pending' ? 0 : Billing.month(v, key).total;
-      return `<tr><td><div class="row nowrap">${UI.venueLogo(v, 'sm')}<div><a class="link strong" href="${link(v)}">${esc(v.name)}</a><small>${esc(Venues.cityName(v))}, ${esc(v.crm.person || v.owner)}</small></div></div></td><td>${esc(Subs.text(v))}${Plans.text(v) ? `<small>${Plans.text(v)}</small>` : ''}</td><td class="right num">${km(Subs.monthly(v))}</td><td class="right num">${bill ? km(bill) : '–'}</td><td class="right num">${owed ? `<strong class="${late ? 'bad' : ''}">${km(owed)}</strong>` : '–'}</td><td>${last ? fmtDay(last) : '–'}</td><td>${UI.pill(t('vstatus.' + v.status), venueTone[v.status])}${v.crm.remind ? ` ${UI.pill(fmtDate(v.crm.remind.at), 'amber')}` : ''}</td><td class="right"><a class="btn light small" href="${link(v)}">${t('adm.open')}</a></td></tr>`; }), t('adm.noVenues'));
+      return `<tr><td><div class="row nowrap">${UI.venueLogo(v, 'sm')}<div><a class="link strong" href="${link(v)}">${esc(v.name)}</a><small>${esc(Venues.cityName(v))}, ${esc(v.crm.person || v.owner)}</small><small><a class="link" href="${setupLink(v)}">${t(v.listed===false?'mix.direct':'mix.listed')} · ${serviceNames(v).join(', ')}</a></small></div></div></td><td>${esc(Subs.text(v))}${Plans.text(v) ? `<small>${Plans.text(v)}</small>` : ''}</td><td class="right num">${km(Subs.monthly(v))}</td><td class="right num">${bill ? km(bill) : '–'}</td><td class="right num">${owed ? `<strong class="${late ? 'bad' : ''}">${km(owed)}</strong>` : '–'}</td><td>${last ? fmtDay(last) : '–'}</td><td>${UI.pill(t('vstatus.' + v.status), venueTone[v.status])}${v.crm.remind ? ` ${UI.pill(fmtDate(v.crm.remind.at), 'amber')}` : ''}</td><td class="right"><a class="btn light small" href="${link(v)}">${t('adm.open')}</a></td></tr>`; }), t('adm.noVenues'));
 };
 Changes.adminVenues = Inputs.adminVenues = el => { AdminVenues[el.dataset.key] = el.value; render(); };
 Actions.venuesOnly = d => { AdminVenues.only = d.value; render(); };
@@ -33,16 +33,27 @@ Actions.venuesOnly = d => { AdminVenues.only = d.value; render(); };
 /* ---------------- New venue, for owners who call or write ---------------- */
 const planOffer = () => t('partner.sub', { m: state.settings.freeMonths, s: km(Math.min(...state.settings.packages.map(p => p.price))) });
 /** Choice of a package, used in both registration forms. */
-const packPicker = (now = 'start') => `<fieldset class="stack tight"><legend class="label">${t('adm.plan')}</legend><div class="pack-pick">${state.settings.packages.map(p => `<label class="radio-card"><input type="radio" name="pack" value="${p.id}" ${p.id === now ? 'checked' : ''}><span><strong>${esc(L(p))}, ${km(p.price)}/${t('common.mo')}</strong><small>${p.services.map(id => t('svc.' + id)).join(', ')}</small></span></label>`).join('')}</div></fieldset>`;
-Actions.venueAdd = d => UI.modal(t('adm.addVenue'), `<form data-form="venueNew"><div class="field-row">${UI.field(t('partner.venue'), 'name')}${UI.field(t('partner.owner'), 'owner')}</div><div class="field-row">${UI.select(t('common.city'), 'city', Town.list().map(c => [c.id, c.name]), d.city)}${UI.field(t('common.address'), 'address')}${UI.field(t('common.phone'), 'phone', '', { type: 'tel' })}</div>${catFields()}${packPicker()}<p class="notice">${planOffer()}</p>${UI.error()}<div class="modal-foot">${UI.btn(t('common.back'), 'close', { cls: 'light' })}${UI.submit(t('common.save'))}</div></form>`, { wide: true });
+
+Actions.venueAdd = d => UI.modal(t('adm.addVenue'), `<form data-form="venueNew"><div class="field-row">${UI.field(t('partner.venue'), 'name')}${UI.field(t('partner.owner'), 'owner')}</div><div class="field-row">${UI.select(t('common.city'), 'city', Town.list().map(c => [c.id, c.name]), d.city)}${UI.field(t('common.address'), 'address')}${UI.field(t('common.phone'), 'phone', '', { type: 'tel' })}</div>${catFields()}${initialServices()}<p class="notice">${planOffer()}</p>${UI.error()}<div class="modal-foot">${UI.btn(t('common.back'), 'close', { cls: 'light' })}${UI.submit(t('common.save'))}</div></form>`, { wide: true });
 Forms.venueNew = (d, form) => {
   if (d.name.trim().length < 2 || d.owner.trim().length < 2) return formError(form, t('error.name')); if (d.address.trim().length < 4) return formError(form, t('error.address')); if (!phoneOk(d.phone)) return formError(form, t('error.phone'));
   const cats = catValues(form); if (!cats.types.length) return formError(form, t('error.types'));
-  const v = Admin.newVenue({ ...d, ...cats }); state.venues.push(v); Store.save(); UI.closeModal(); go('admin', 'venue', v.id); UI.toast(t('common.saved'));
+  if (!initialChoice(form).keys.length) return formError(form,t('mix.choose'));
+  const v = Admin.newVenue({ ...d, ...cats, choice:initialChoice(form) }); state.venues.push(v); Store.save(); UI.closeModal(); go('admin', 'venue', v.id+'~services'); UI.toast(t('common.saved'));
 };
 
 /* ---------------- One venue ---------------- */
-const SHOP_TABS = ['overview', 'data', 'package', 'crm'];
+function initialServices() {
+  return `<fieldset class="stack tight"><legend class="label">${t('mix.base')}</legend>
+    <div class="mix-options">${channels.map(k=>`<label class="mix-option"><input type="checkbox" name="initial" value="${k}" ${k==='menu'?'checked':''}>${serviceTitle(k)}</label>`).join('')}</div>
+    ${UI.select(t('mix.public'),'visibility',[['link',t('mix.direct')],['listed',t('mix.market')]],'link')}
+    <small>${t('mix.serviceNotice')}</small></fieldset>`;
+}
+function initialChoice(form) {
+  const keys=new FormData(form).getAll('initial');
+  return {keys,listed:form.elements.visibility.value==='listed',pack:'',screens:[]};
+}
+const SHOP_TABS = ['services','overview', 'data', 'package', 'crm'];
 /** The venue's own pages that Admin can open and change here. */
 const SHOP_PAGES = [['menu', 'biz.menu'], ['daily', 'biz.daily'], ['languages', 'biz.languages'], ['settings', 'biz.settings'], ['delivery', 'biz.delivery'], ['tables', 'biz.tables'], ['reservations', 'biz.reservations'], ['modules', 'mod.title'], ['promotions', 'biz.promotions'], ['loyalty', 'biz.loyalty'], ['google', 'biz.google'], ['reviews', 'biz.reviews'], ['marketing', 'mkt.title'], ['messages', 'msg.title'], ['history', 'biz.history'], ['reports', 'biz.reports'], ['cash', 'biz.cash']];
 const shopLink = (v, tab) => `#admin/venue/${encodeURIComponent(`${v.id}~${tab}`)}`;
@@ -53,10 +64,12 @@ Pages.admin.venue = param => {
   const [id, wanted = 'overview'] = param.split('~'), v = Venues.get(id), back = `<a class="back" href="#admin/venues">${icon('back')}${t('adm.venues')}</a>`; if (!v) return back + UI.empty(t('common.nothing'), '');
   const page = SHOP_PAGES.find(p => p[0] === wanted), tab = page || SHOP_TABS.includes(wanted) ? wanted : 'overview';
   const actions = { pending: [['active', 'adm.approve', 'green'], ['rejected', 'board.reject', 'danger']], active: [['suspended', 'adm.suspend', 'danger']], suspended: [['active', 'adm.reactivate', 'green']], rejected: [['active', 'adm.approve', 'green']] }[v.status];
+  const primary = ['settings',...(venueHasMenu(v)?['menu']:[]),...(v.booking.on || Bookings.ahead(v).length?['reservations']:[]),...(v.delivery?['delivery']:[]),...(v.dineIn?['tables']:[])];
   const tabLink = (key, label, n = 0) => `<a class="shop-tab ${tab === key ? 'active' : ''}" ${tab === key ? 'aria-current="page"' : ''} href="${shopLink(v, key)}">${t(label)}${n ? UI.count(n) : ''}</a>`;
   return `${back}<header class="shop-head">${UI.venueLogo(v)}<div class="grow"><h1>${esc(v.name)}</h1><p>${esc(Venues.typeName(v))}, ${esc(Venues.cityName(v))}. ${esc(Subs.text(v))}</p></div><div class="row wrap">${UI.pill(t('vstatus.' + v.status), venueTone[v.status])}${actions.map(([to, label, cls]) => UI.btn(t(label), 'venueStatus', { id, to, cls: cls + ' small' })).join('')}${UI.btn(t('adm.openBusiness'), 'openAsBusiness', { id, cls: 'light small' })}</div></header>
-    <nav class="shop-tabs" aria-label="${esc(v.name)}" data-keep-scroll="shop-tabs"><div>${tabLink('overview', 'shop.overview')}${tabLink('data', 'shop.data')}${tabLink('package', 'shop.package', Asks.waiting(v).length)}${tabLink('crm', 'shop.crm')}</div><div><b>${t('shop.content')}</b>${SHOP_PAGES.map(p => tabLink(...p)).join('')}</div></nav>
-    ${page ? shopEmbed(v, tab) : { overview: shopOverview, data: shopData, package: shopPackage, crm: shopCrm }[tab](v)}`;
+    <nav class="shop-tabs" aria-label="${esc(v.name)}" data-keep-scroll="shop-tabs"><div>${tabLink('overview', 'shop.overview')}${tabLink('services','mix.setup', v.serviceRequest ? 1 : 0)}${tabLink('data', 'shop.data')}${tabLink('package', 'shop.package', Asks.waiting(v).length)}${tabLink('crm', 'shop.crm')}</div><div><b>${t('shop.content')}</b>${primary.map(k=>tabLink(k,k==='settings'?'mix.editShop':SHOP_PAGES.find(p=>p[0]===k)[1])).join('')}</div>
+      <details ${page && !primary.includes(tab)?'open':''}><summary>${t('mix.moreTools')}</summary><div class="row wrap">${SHOP_PAGES.filter(([k])=>!primary.includes(k)).map(p=>tabLink(...p)).join('')}</div></details></nav>
+    ${page ? shopEmbed(v, tab) : { services: shop => servicesPanel(shop,true), overview: shopOverview, data: shopData, package: shopPackage, crm: shopCrm }[tab](v)}`;
 };
 /** A page of the Business panel inside Admin. Links stay on this venue; its heading becomes h2, because the venue's name is the h1. */
 const shopEmbed = (v, tab) => `<div class="shop-embed">${(tab === 'modules' ? modulesPage() : Pages.business[tab]('')).replace(/<(\/?)h1/g, '<$1h2').replace(/href="#business\/([a-z]+)[^"]*"/g, (_, p) => `href="${shopLink(v, p === 'billing' ? 'package' : SHOP_PAGES.some(x => x[0] === p) ? p : 'overview')}"`)}</div>`;
@@ -67,7 +80,8 @@ Actions.venueStatus = d => {
   Actions.venueStatusYes(d);
 };
 Actions.venueStatusYes = d => {
-  const v = Venues.get(d.id), was = v.status; if (d.to === 'active') { if (was === 'suspended') Subs.resume(v); else { Subs.start(v); } } else if (d.to === 'suspended') Subs.stop(v);
+  const v = Venues.get(d.id), was = v.status;
+  if (d.to==='active' && v.setupNeeded) { UI.closeModal(); go('admin','venue',v.id+'~services'); UI.toast(t('mix.setupFirst')); return; } if (d.to === 'active') { if (was === 'suspended') Subs.resume(v); else { Subs.start(v); } } else if (d.to === 'suspended') Subs.stop(v);
   v.status = d.to; if (d.to === 'active') Subs.apply(v); Store.save(); UI.closeModal(); render(); UI.toast(t('adm.statusSet', { n: v.name, s: t('vstatus.' + d.to).toLowerCase() }));
 };
 
@@ -114,7 +128,7 @@ function shopPackage(v) {
   const now = Subs.package(v), extras = Subs.extras(v), key = monthKey(Date.now()), asks = Asks.waiting(v), started = v.status !== 'pending';
   return `${asks.length ? `<section class="panel spaced attention"><h2 style="margin-bottom:4px">${t('ask.title')}</h2>${asks.map(r => askRow(r, false)).join('')}</section>` : ''}
   <div class="grid-2 wide-left"><div class="stack"><form class="panel stack" data-form="sub" data-id="${v.id}"><div><h2>${t('sub.change')}</h2><p class="sm muted">${t('sub.changeSub')}</p></div>
-      <fieldset class="stack tight"><legend class="label">${t('sub.package')}</legend><div class="pack-pick">${[...state.settings.packages.map(p => [p.id, `${esc(L(p))}, ${km(p.price)}/${t('common.mo')}`, p.services.map(id => t('svc.' + id)).join(', ')]), ['', t('sub.custom'), t('sub.customHint', { n: km(state.settings.services.menu) })]].map(([id, title, text]) => `<label class="radio-card"><input type="radio" name="pack" value="${id}" data-change="subForm" ${id === now ? 'checked' : ''}><span><strong>${title}</strong><small>${text}</small></span></label>`).join('')}</div></fieldset>
+      <fieldset class="stack tight"><legend class="label">${t('sub.package')}</legend><div class="pack-pick">${[...state.settings.packages.map(p => [p.id, `${esc(L(p))}, ${km(p.price)}/${t('common.mo')}`, p.services.map(id => t('svc.' + id)).join(', ')]), ['', t('sub.custom'), t('mix.serviceNotice')]].map(([id, title, text]) => `<label class="radio-card"><input type="radio" name="pack" value="${id}" data-change="subForm" ${id === now ? 'checked' : ''}><span><strong>${title}</strong><small>${text}</small></span></label>`).join('')}</div></fieldset>
       <fieldset class="stack tight"><legend class="label">${t('sub.single')}</legend><div class="svc-pick">${SERVICES.filter(s => s.id !== 'menu').map(s => { const inside = now && Subs.pack(now).services.includes(s.id); return `<label class="check"><input type="checkbox" name="extras" value="${s.id}" data-change="subForm" ${inside || extras.includes(s.id) ? 'checked' : ''} ${inside ? 'disabled' : ''}><span class="grow">${t('svc.' + s.id)}</span><small class="num">${km(state.settings.services[s.id])}</small></label>`; }).join('')}</div></fieldset>
       <div id="sub-preview">${subPreview(v, now, extras)}</div><div>${UI.submit(t('sub.save'))}</div></form>
     <section class="panel"><div class="panel-head"><h2>${t('inv.list')}</h2></div>${invoiceList(v)}</section></div>
@@ -134,7 +148,12 @@ Changes.subForm = el => {
   if (el.name === 'pack') for (const x of form.querySelectorAll('[name=extras]')) { const was = x.disabled; x.disabled = inside.includes(x.value); x.checked = x.disabled || (was ? kept.includes(x.value) : x.checked); }
   const { pack, extras } = subChoice(form); $('#sub-preview').innerHTML = subPreview(v, pack, extras);
 };
-Forms.sub = (_, form) => { const v = Venues.get(form.dataset.id), { pack, extras } = subChoice(form), before = Subs.text(v); Subs.update(v, pack, extras); if (Subs.text(v) === before) { render(); UI.toast(t('sub.noChange')); return; } Store.save(); render(); UI.toast(t('sub.saved', { n: Subs.text(v) })); };
+Forms.sub = (_, form) => { const v = Venues.get(form.dataset.id), { pack, extras } = subChoice(form), before = Subs.text(v);
+  const included = new Set([...(Subs.pack(pack)?.services || []), ...extras]);
+  if (v.setupNeeded || (v.booking.on && !included.has('reservations')) || (v.dineIn && !included.has('tables')) || ((v.delivery || v.pickup) && !included.has('orders'))) {
+    go('admin','venue',v.id+'~services'); UI.toast(t('mix.serviceNotice')); return;
+  }
+  Subs.update(v, pack, extras); if (Subs.text(v) === before) { render(); UI.toast(t('sub.noChange')); return; } Store.save(); render(); UI.toast(t('sub.saved', { n: Subs.text(v) })); };
 Forms.freeUntil = (d, form) => { const v = Venues.get(form.dataset.id); v.freeUntil = lastMinute(d.free); Store.save(); render(); UI.toast(t('common.saved')); };
 /** Agreed prices, for example a discount for one venue. */
 Actions.subPrices = d => { const v = Venues.get(d.id); UI.modal(t('sub.prices'), `<form data-form="subPrices" data-id="${v.id}" novalidate><p class="sm muted">${t('sub.pricesText')}</p>${Subs.open(v).map(s => UI.money(esc(Subs.name(s.kind, s.ref)), s.id, s.price)).join('')}${UI.error()}<div class="modal-foot">${UI.btn(t('common.back'), 'close', { cls: 'light' })}${UI.submit(t('common.save'))}</div></form>`, { sub: esc(v.name) }); };

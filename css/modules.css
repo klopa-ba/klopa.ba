@@ -33,3 +33,19 @@
 .book-setup { max-width: 760px; }
 .table-book { display: flex; align-items: center; gap: 5px; color: var(--sky-ink); font-weight: 600; }
 .table-book .icon { width: 15px; height: 15px; flex: none; }
+.reservation-calendar .book-list h3 { margin-top: 0; margin-bottom: 8px; }
+.reservation-calendar .book-list .book-row:last-child { padding-bottom: 0; }
+.reservation-calendar input[type="date"] { min-height: 44px; }
+.reservation-calendar .btn, .book-list .btn, .book-box .btn, .book-mine button, .time-slots .chip { min-height: 44px; }
+@media (max-width: 600px) {
+  .reservation-calendar .book-row .grow, .book-list .book-row .grow { flex-basis: calc(100% - 80px); }
+  .reservation-calendar .book-row > .row, .book-list .book-row > .row { flex-basis: 100%; }
+}
+.reservation-table-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr)); gap:8px; }
+.reservation-tile { display:grid; gap:5px; min-height:64px; text-align:start; padding:12px; border:1px solid var(--line); border-radius:var(--r-sm); background:var(--bg); color:var(--ink); }
+.reservation-tile.free { background:#edf7ee; border-color:#80a987; cursor:pointer; }
+.reservation-tile.booked { background:#fcf0eb; border-color:#d9ab99; }
+.reservation-tile span { font-size:var(--fs-sm); overflow-wrap:anywhere; }
+.reservation-seating { min-width:0; }
+.reservation-seating .mix-option { min-height:48px; }
+.reservation-seating legend { margin-bottom:8px; font-weight:600; }

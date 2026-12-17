@@ -6,6 +6,45 @@
    area: customer | business | admin | demo      kind: new | change | fix | remove
    link (optional): the page that shows the change, for example '#admin/marketing/positions' */
 const CHANGELOG = [
+  { date: '2026-12-17', title: 'Zahtjevi za veće grupe', titleEn: 'Requests for larger parties',
+    items: [
+      ['customer','new','Pošaljite zahtjev za grupu kojoj treba više stolova.','Request a reservation for a party that needs multiple tables.','#customer/venue/demo-profile'],
+      ['business','change','Zahtjevi koji traže više stolova čekaju da objekat odabere stolove i potvrdi dolazak.','Requests that need multiple tables wait for the shop to select tables and confirm.','#business/reservations']
+    ] },
+  { date: '2026-12-17', title: 'Slobodni stolovi po terminu', titleEn: 'Table availability by time',
+    items: [
+      ['business','new','U kalendaru odaberite termin i dodirnite slobodan sto za novu rezervaciju.','Choose a time in the calendar and tap a free table to start a reservation.','#business/reservations'],
+      ['business','new','Odaberite više slobodnih stolova za jednu grupu i provjerite ukupan broj mjesta.','Select multiple free tables for one party and check their combined capacity.','#business/reservations'],
+      ['customer','change','Potvrđena grupna rezervacija prikazuje brojeve svih dodijeljenih stolova.','A confirmed group booking shows all assigned table numbers.','#customer/venue/brzi-griz']
+    ] },
+  { date: '2026-12-17', title: 'Kalendar i stolovi za rezervacije', titleEn: 'Reservation calendar and tables',
+    items: [
+      ['business','new','Pregledajte rezervacije po danu i stolu te odaberite slobodan sto pri potvrdi.','Browse reservations by day and table and choose an available table when confirming.','#business/reservations'],
+      ['business','new','Dodajte i uredite stolove direktno u rezervacijama.','Add and edit tables directly in Reservations.','#business/reservations'],
+      ['customer','fix','Rezervacija prikazuje broj dodijeljenog stola, a zauzeti stolovi se ne nude ponovo u istom terminu.','Reservations show the assigned table number, and occupied tables are excluded from overlapping time slots.','#customer/venue/brzi-griz']
+    ] },
+  { date: '2026-12-17', title: 'Potvrda rezervacija i uređivanje profila', titleEn: 'Reservation approvals and profile editing',
+    items: [
+      ['business','change','Birajte ručnu ili automatsku potvrdu na listi rezervacija. Datum i status su uvijek vidljivi.','Choose manual or automatic confirmation on the reservation list. Each booking shows its date and status.','#business/reservations'],
+      ['business','new','Uredite profil i radno vrijeme s početne stranice.','Edit the profile and hours from the dashboard.','#business/home'],
+      ['admin','change','Odaberite usluge i način potvrde s vlasnikom. Dodatni alati su dostupni u izborniku Svi alati objekta.','Choose services and approval mode with the owner. Additional tools are under All shop tools.','#admin/venue/demo-profile~services']
+    ] },
+  { date: '2026-12-17', title: 'Jedan profil za svaki objekat', titleEn: 'One profile for each shop',
+    items: [
+      ['customer','change','Pogledajte meni, rezervišite sto i naručite na istom profilu, zavisno od ponude objekta.','Browse the menu, reserve and order on one profile according to the services offered.','#customer/venue/demo-profile'],
+      ['customer','new','Rezervišite sto direktno iz rezultata pretrage.','Reserve a table directly from search results.','#customer/home'],
+      ['business','change','Linkovi za meni i rezervacije vode na dijelove istog profila.','Menu and reservation links open sections of the same profile.','#business/services']
+    ] },
+  { date: '2026-12-17', title: 'Usluge po izboru objekta', titleEn: 'Each venue chooses its services',
+    note: 'Otvorite Primjere na vrhu stranice i odaberite jedan od šest objekata.', noteEn: 'Open Examples at the top of the page and choose one of six venues.',
+    items: [
+      ['customer', 'new', 'Digitalni meni radi bez korpe, a sto se može rezervisati, promijeniti ili otkazati bez prijave.', 'Menus work without a cart. Guests can book, change and cancel without signing in.', '#customer/venue/demo-booking'],
+      ['customer', 'fix', 'Provjerite izmijenjenu ponudu prije potvrde narudžbe.', 'Review changed items and prices before confirming an order.', '#customer/venue/demo-pickup'],
+      ['business', 'new', 'Zatražite usluge, pauzirajte prijem i preuzmite linkove za goste.', 'Request services, pause intake and get links for guests.', '#business/services'],
+      ['business', 'new', 'Konobar, kuhinja i vozač imaju dodatne ekrane bez doplate.', 'Waiter, kitchen and driver screens are optional and included at no extra charge.', '#admin/venue/demo-team~services'],
+      ['business', 'change', 'Pregledajte nacrt menija prije objave i evidentirajte naplatu odvojeno od predaje.', 'Preview menu drafts before publishing and record collection separately from handoff.', '#business/menu'],
+      ['admin', 'new', 'Zajedno s vlasnikom odaberite usluge i vidljivost, provjerite cijenu i objavite izmjene.', 'Agree on services and visibility with the owner, check the price and publish.', '#admin/venue/demo-booking~services'],
+    ] },
   { date: '2026-12-16', title: 'Nove vrste objekata, hrana i piće i filteri', titleEn: 'New business types, food and drink, and filters',
     note: 'Crteži, halal i oznake ishrane u demou su primjer. Pravi objekti ih sami unose.', noteEn: 'Drawings, halal and dietary labels in the demo are an example. Real venues enter them themselves.',
     items: [

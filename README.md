@@ -18,6 +18,39 @@ Double-click `index.html`. It needs no installation and works offline. Use a cur
 
 Between 21:00 and 9:00 the venues behave as if it were 12:30, so an evening presentation does not show everything closed. You can turn this off under Admin → Postavke platforme → Demo sat.
 
+## Show the modular mockup to partners
+
+Open **index.html** and click **Primjeri / Examples** in the top bar. These are working venues in the same local demo. Selecting an example keeps Customer, Business and Admin on the same venue. Use the language switch to present in Bosnian or English. Do not reset between steps. Reset only if you want to discard the demo changes.
+
+1. **Kafe Lipa** — open the customer view and tap a drink. Read the options without a cart. In Business choose Edit menu draft, change an item, preview and publish. Compare the public menu before and after. The regular editor still allows immediate changes.
+2. **Bistro Bašta** — bookings only, 12 KM per month before VAT. Book as guest with a sample name and phone. Edit the booking, open Business to see the arrival, then return to the guest record and cancel. In Reservations → Rules, block a future interval and try to book it. Guest records belong to this browser.
+3. **Pekara Sunce** — pickup without a delivery address. Choose a pastry, place the order and use the same venue’s live board to accept and hand over. Confirm collection separately.
+4. **Pizza Park** — delivery and pickup. Choose the service before adding food. In Business → Shop services pause delivery and confirm that pickup still works. Both share one online service price.
+5. **Restoran Una** — start signed in with the Tuzla demo profile, order at least 12 KM for delivery, accept in Live orders, start and finish in Kitchen, then assign a name in Driver. Mark a failed attempt, retry, deliver and confirm collection. Compare the till before and after collection. No staff screen adds a charge.
+6. **Kafe Most** — choose Try table 1. This signs out the demo customer. Order as a guest, request assistance or the bill, serve the order and settle in Tables. To show a dedicated waiter screen, try the table at Restoran Una or enable Waiter together with admin. Sign back in for online checkout.
+
+7. **Bistro Park** — search in Tuzla with Digital menu and Reservations selected. Choose Reserve a table on the result, or open the profile to browse dishes and choose a time. The combined price is 21 KM per month before VAT. In Admin add pickup to the same venue with owner confirmation. Reopen the same profile and show that the menu now accepts orders alongside bookings.
+
+Every venue has one profile at `index.html?venue=ID`. Existing links ending in `&menu=1` or `&reserve=1` jump to sections of that profile. Direct-link-only venues stay out of search.
+
+### Demonstrate the reservation calendar
+
+Open Business → Reservations → Reservation tables to add or edit table numbers, areas and seats. In **Calendar**, select a date and time to see free and booked tables. Tap a free table to start a reservation with that time and table selected. For a larger party, select additional free tables and check the combined seat count before saving. The daily agenda below shows bookings by table. Use **Confirm** or **Change table** to assign one or more tables to an existing request or booking. A customer can see the assigned table on the shop profile and in My reservations. Brzi Griz has sample tables and works without QR ordering.
+
+At **Bistro Park**, request a reservation for seven guests to show the customer flow. The shop’s party and seating limits still apply. Requests that need multiple tables hold a suggested set of tables until staff confirm, decline, or the request expires. Staff can confirm the suggested tables or choose a different available combination.
+
+### Demonstrate reservation approval
+
+In Business → Reservations → List, select **Ručno / Manual**. New shops default to manual approval. Existing shops retain their saved setting. From the customer profile request a table for tomorrow. In Business, open **Za potvrdu / Awaiting approval** and confirm or decline. Confirmed bookings for tomorrow appear under **Od sutra / From tomorrow**. Switch to **Automatski / Automatic** to demonstrate instant confirmation for new requests. Existing reservations retain their status. Staff-entered reservations are already confirmed.
+
+### Change a shop’s services
+
+In Business → Shop services select the exact channels, staff screens, price plan and listing preference. Request a change. Open Admin → Venues → Shop requests or use the demo shortcut. Review the before/after monthly price, confirm the owner’s agreement and publish. For a new branch, configure its catalog, tables and delivery zone as appropriate before publishing and approving. Bookings alone require no products. Individual pricing omits the menu for reservations alone. The Sales bundle remains a fixed price until explicitly changed. Pausing intake does not change billing.
+
+The guest links are available under Shop services. Use the local links or Examples for the presentation. Printed codes need a hosted site with matching records. Opening the same local file on another device does not share changes. Example links include `?venue=demo-menu&menu=1`, `?venue=demo-booking&reserve=1` and `?venue=demo-team`. A direct-only link is unlisted and shareable.
+
+Version 18 adds the examples to existing version 17 data. Previously completed online orders retain their historical assumed collection. New online orders require an explicit cash confirmation. Do not use real customer data.
+
 ## Presentation script (10 minutes)
 
 **Before you start:** open `index.html` and click **Resetuj demo**.
@@ -45,7 +78,7 @@ Between 21:00 and 9:00 the venues behave as if it were 12:30, so an evening pres
 6. Click **Simuliraj novu narudžbu** to show the sound and the alert. Tables and online orders sound different; open **Zvukovi** to hear and change them.
 7. Point out the red allergy note, the green and red labels for added and removed ingredients, and the drive time on delivery orders.
 8. Click **Odbij** on a new order, tick the dish that ran out and decline. The customer sees which dish is missing, and it is switched off in the menu.
-9. Open **Blagajna**: the cash from the order is already in the daily report.
+9. Click **Potvrdi naplatu** on the completed ticket. Confirm, then open **Blagajna** to see the recorded collection.
 
 ### 3. Ordering at the table and loyalty, 2 minutes
 
@@ -91,7 +124,7 @@ Between 21:00 and 9:00 the venues behave as if it were 12:30, so an evening pres
 1. In **Kupac**, open **Pizzeria Roma** and click **Izaberi vrijeme**. Choose guests, day and time, then send the request.
 2. In **Objekat → Rezervacije**, the request waits at the top. Click **Potvrdi**. The guest gets a notification.
    *"No phone calls. The table, the time and the number of guests are in one list."*
-3. In **Admin → Objekti**, open **Pizzeria Roma**, then **Moduli**, and switch something off, for example **Dostava**. It disappears from the venue's menu and from the customer page. Switch it back on.
+3. In **Admin → Objekti**, open **Pizzeria Roma → Usluge objekta**. Disable delivery, confirm the agreement, publish and compare the customer view. Restore delivery the same way.
    *"Every venue uses only what it needs."*
 
 ### 8. Reports, 1 minute
@@ -140,7 +173,7 @@ Between 21:00 and 9:00 the venues behave as if it were 12:30, so an evening pres
 
 - **Order steps:** switching between 3 steps and all steps never loses an order. Orders in progress show up in the matching column.
 - **Packages:** Start (17 KM), Prodaja (59 KM) and Sve (99 KM), or only the digital menu (9 KM) with single services. All prices and contents are in Admin → Paketi i cijene. A new price applies to new subscriptions; venues that already pay keep theirs. Admin can also agree on a special price with one venue.
-- **Changing a package:** the new one is charged from that day and the old one until the end of the month, so for those days both are charged. A change made by mistake can be undone the same day at no cost. Days are counted exactly, for example 17 of 31.
+- **Changing a package in the legacy billing page:** the new one is charged from that day and the old one until the end of the month, so for those days both are charged. A change made by mistake can be undone the same day at no cost. Days are counted exactly, for example 17 of 31.
 - **Free months:** 3 months from the day of approval. Only the subscription is free; marketing and messages are always charged.
 - **Who can change it:** a venue sends a request from **Paket i računi**, and Admin approves it. Admin can also change it directly.
 - **When a service ends**, its pages and its part of the customer page stop working. The data is kept.
@@ -152,7 +185,7 @@ Between 21:00 and 9:00 the venues behave as if it were 12:30, so an evening pres
 - **Google reviews:** every guest sees both the Google link and the private message, because Google forbids sending only happy guests to leave a review. The demo does not open a real Google page.
 - **Promotion results** in the reports are estimates: orders that follow a click on a paid row, a message in the last 3 days or a promo code.
 - **Visits** are counted as numbers per day, without any data about the person.
-- **Modules:** only Admin switches services on or off, on the page of the venue under Moduli. The venue sees what it has in **Paket i računi** and can ask for a change there. The switch "Primamo narudžbe" stays with the venue. A module that is off leaves the menu and the customer page, but its data is kept. Without delivery, pickup and tables the venue is a digital menu only. Tables cannot be switched off while a table has an open bill.
+- **Modules:** Admin publishes the agreed services with the owner. Shop staff can pause individual channels during a shift. Live commitments stay accessible. The Moduli page controls additional features.
 - **Reservations:** the venue sets how many guests can have a reservation at the same time, the biggest group, how long a table is kept and how late a guest can reserve. They are confirmed at once or by staff; the guest is told in the app, and by email and SMS if the venue chooses (not really sent in the demo). Times follow the opening hours, up to 30 days ahead. If the venue has tables, the smallest free one that fits is suggested. A guest needs a profile and can have one reservation per venue per day; staff can enter phone reservations for anyone. Switching the module off stops new reservations, and those already made stay valid.
 - **Delivery zones** are numbers 1, 2 and 3, painted on the map. Each has its own price, minimum order, ride time and free delivery limit. The longest distance is set in Admin → Postavke platforme.
 - **The maps are simplified drawings**, not street maps, so the demo works offline.
@@ -202,6 +235,7 @@ css/
   shop.css              Maps, zones, offers, order history, staff entry
   feed.css              Notifications, messages, account picture
   marketing.css         Home page rows, marketing pages
+  services.css          Service selection, examples and team workspaces
   modules.css           Modules page, reservations
   changelog.css         Timeline of the change log
   loyalty.css           Loyalty cards, activity log, PIN fields, Admin marketing
@@ -231,13 +265,14 @@ js/
     domain.js           Rules: opening hours, cart, order statuses, statistics
     loyalty.js          Loyalty cards, workers with a PIN, activity log, warnings
     marketing.js        Paid places and campaigns, favourite alerts, checks against free advertising
+    setup.js            Service choices, pricing and seven demo profiles
     modules.js          Modules that can be switched off, rules for reservations
     plans.js            Services, packages, invoices, visit counters, venue history
     services.js         Daily offer, menu languages, result of promotion
     ui.js               Shared interface parts
     feed.js             Notifications, rules for messages to customers, account picture
-  customer/             signin.js, addresses.js, browse.js, ordering.js, dinein.js, booking.js, account.js, extras.js
-  business/             orders.js, entry.js, history.js, tables.js, menu.js, delivery.js, offers.js, marketing.js, messages.js, reports.js, loyalty.js, manage.js, reservations.js, billing.js, extras.js, modules.js
+  customer/             services.js, signin.js, addresses.js, browse.js, ordering.js, dinein.js, booking.js, account.js, extras.js
+  business/             services.js, operations.js, orders.js, entry.js, history.js, tables.js, menu.js, delivery.js, offers.js, marketing.js, messages.js, reports.js, loyalty.js, manage.js, reservations.js, billing.js, extras.js, modules.js
   admin/                dashboard.js, shops.js, invoices.js, manage.js, marketing.js, catalog.js
   app.js                Navigation, events and start-up
 ```

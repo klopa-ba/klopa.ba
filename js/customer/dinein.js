@@ -3,7 +3,7 @@
 
 /* ---------------- Scanning (the demo has no camera, so the guest picks a table) ---------------- */
 Actions.scanOpen = () => {
-  const venues = Venues.active().filter(v => v.dineIn && v.tables.length).sort((a, b) => Number(b.city === Customers.me().city) - Number(a.city === Customers.me().city));
+  const venues = Venues.listed().filter(v => v.dineIn && v.tables.length).sort((a, b) => Number(b.city === Customers.me().city) - Number(a.city === Customers.me().city));
   if (!venues.length) { UI.toast(t('scan.none')); return; }
   UI.modal(t('scan.title'), `<div class="scan-frame">${icon('qr')}<p class="sm">${t('scan.text')}</p></div><form data-form="scan">${UI.select(t('order.venue'), 'venue', venues.map(v => [v.id, `${v.name}, ${Venues.cityName(v)}`]), venues[0].id, 'data-change="scanVenue"')}${UI.select(t('table.one'), 'code', scanTables(venues[0]), '')}<fieldset class="stack tight"><legend class="label">${t('scan.who')}</legend><div class="radio-cards">${[['guest', 'scan.asGuest', 'scan.asGuestHint'], ['me', 'scan.asMe', 'scan.asMeHint']].map(([k, a, b]) => `<label class="radio-card"><input type="radio" name="who" value="${k}" ${(k === 'guest') === Customers.isGuest() ? 'checked' : ''}><span><strong>${t(a)}</strong><br><small>${t(b)}</small></span></label>`).join('')}</div></fieldset><div class="modal-foot">${UI.btn(t('common.back'), 'close', { cls: 'light' })}${UI.submit(t('scan.go'))}</div></form>`, { sub: 'DEMO' });
 };
@@ -29,12 +29,13 @@ Actions.callTable = d => { const v = Venues.get(d.venue), table = Tables.get(v, 
 
 /* ---------------- Ordering at the table: straight from the cart, no checkout page ---------------- */
 function tableSend(v) {
-  const blocked = !v.accepting ? t('venue.pausedNotice') : !Venues.isOpen(v) ? t('table.closed') : '';
+  const blocked = !v.accepting || v.paused?.includes('dinein') ? t('venue.pausedNotice') : !Venues.isOpen(v) ? t('table.closed') : '';
   return `${blocked ? `<p class="notice red">${blocked}</p>` : ''}${UI.btn(t('table.place'), 'placeTable', { cls: 'block', attrs: blocked ? 'disabled' : '' })}`;
 }
 Actions.placeTable = () => {
+  if (!confirmQuote()) return;
   const v = Cart.venue, table = v && Tables.session(v.id), me = Customers.me();
-  if (!table || !Cart.count() || !v.accepting || !Venues.isOpen(v)) { render(); return; }
+  if (!table || !Cart.count() || !v.accepting || v.paused?.includes('dinein') || !Venues.isOpen(v)) { render(); return; }
   const x = Cart.totals(); if (x.promoError) { UI.toast(t(x.promoError, { n: km(Promos.find(v, state.cart.code)?.min || 0) })); return; }
   const o = Orders.add({ venueId: v.id, customerId: me.id || null, source: me.id ? 'app' : 'guest', name: me.name, phone: me.phone, type: 'dinein', tableId: table.id, table: table.name, items: cartItems(), promo: x.promo?.code || null, promoCut: x.promoCut, subtotal: x.subtotal, total: x.total });
   rememberGuest(o); Cart.clear(); checkout = null; Store.save(); go('customer', 'order', o.id); UI.toast(t('table.ordered'));

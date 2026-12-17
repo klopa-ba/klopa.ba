@@ -32,6 +32,8 @@ MapPins.entry = p => { Entry.pos = p; render(); };
 /** Staff already know about the order, so it skips "New" and goes straight to the kitchen. */
 Forms.entry = (_, form) => {
   const v = myVenue(), e = Entry, x = Cart.price(v, e.type, e.lines, e.pos, e.code, { phone: e.phone }), table = e.type === 'dinein' ? Tables.get(v, e.tableId) : null; if (!e.lines.length) return;
+  if (!entryTypes(v).includes(e.type) || v.paused?.includes(e.type) || !v.accepting) return formError(form,t('mix.paused'));
+  if (e.lines.some(line=>!Cart.detail(line,v,e.type))) { render(); UI.toast(t('mix.changed')); return; }
   if (!table && e.name.trim().length < 2) return formError(form, t('error.name')); if (!table && !phoneOk(e.phone)) return formError(form, t('error.phone'));
   if (e.type === 'delivery' && !x.zone) return formError(form, t(x.noPin ? 'error.pin' : 'error.zone')); if (e.type === 'delivery' && e.address.trim().length < 4) return formError(form, t('error.address'));
   if (x.promoError) return formError(form, t(x.promoError, { n: km(Promos.find(v, e.code)?.min || 0) }));

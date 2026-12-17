@@ -6,6 +6,7 @@ const tableTone = { free: '', new: 'accent', cooking: 'amber', served: 'blue', w
 
 Pages.business.tables = () => {
   const v = myVenue();
+  if (!v.dineIn && Route.role==='admin') return tablesSetup(v);
   if (!v.dineIn) return workTitle(t('biz.tables'), t('table.sub')) + UI.empty(t('table.offTitle'), t('table.offText'), UI.btn(t('table.turnOn'), 'moduleOn', { id: 'tables' }), 'cevapi');
   if (!v.tables.length) return workTitle(t('biz.tables'), t('table.sub')) + `<div class="grid-2">${tableAddForm(v)}<section class="panel"><h2>${t('table.stepsTitle')}</h2><ol class="steps">${[1, 2, 3].map(n => `<li>${t('table.step' + n)}</li>`).join('')}</ol></section></div>`;
   return workTitle(t('biz.tables'), t('table.sub'), UI.segment([['live', t('table.tabLive'), 'grid'], ['setup', t('table.tabSetup'), 'qr']], tablesTab, 'tablesTab') + moduleSwitch(v, 'tables')) + (tablesTab === 'live' ? tablesLive(v) : tablesSetup(v));
@@ -46,7 +47,7 @@ Forms.settle = (d, form) => {
 };
 
 /* ---------------- Setup and QR codes ---------------- */
-const tableAddForm = v => `<form class="panel stack" data-form="tablesAdd"><div><h2>${t('table.add')}</h2><p class="sm muted">${t('table.addSub')}</p></div><div class="field-row">${UI.field(t('table.from'), 'from', Math.max(0, ...v.tables.map(x => Number(x.name) || 0)) + 1, { type: 'number', attrs: 'min="1" max="999"' })}${UI.field(t('table.count'), 'count', v.tables.length ? 1 : 10, { type: 'number', attrs: 'min="1" max="60"' })}${UI.field(t('table.seatsEach'), 'seats', 4, { type: 'number', attrs: 'min="1" max="30"' })}</div>${UI.field(t('table.area'), 'area', areasOf(v).at(-1) ?? t('table.areaDefault'), { hint: t('table.areaHint'), attrs: 'maxlength="30"' })}${UI.error()}<div>${UI.submit(t('table.addBtn'))}</div></form>`;
+const tableAddForm = (v, reservations = false) => `<form class="panel stack" data-form="tablesAdd"><div><h2>${t('table.add')}</h2><p class="sm muted">${t(reservations ? 'mix.bookingTablesHint' : 'table.addSub')}</p></div><div class="field-row">${UI.field(t('table.from'), 'from', Math.max(0, ...v.tables.map(x => Number(x.name) || 0)) + 1, { type: 'number', attrs: 'min="1" max="999"' })}${UI.field(t('table.count'), 'count', v.tables.length ? 1 : 10, { type: 'number', attrs: 'min="1" max="60"' })}${UI.field(t('table.seatsEach'), 'seats', 4, { type: 'number', attrs: 'min="1" max="30"' })}</div>${UI.field(t('table.area'), 'area', areasOf(v).at(-1) ?? t('table.areaDefault'), { hint: t('table.areaHint'), attrs: 'maxlength="30"' })}${UI.error()}<div>${UI.submit(t('table.addBtn'))}</div></form>`;
 
 function tablesSetup(v) {
   return `<div class="grid-2 wide-left"><section class="panel"><div class="panel-head"><div><h2>${t('table.codes')}</h2><p>${t('table.codesSub')}</p></div>${UI.btn(t('table.printAll'), 'printCodes', { ic: 'receipt', cls: 'ink' })}</div>
@@ -59,7 +60,7 @@ const qrCard = (v, x) => `<div class="qr-card" style="--card:${esc(v.color)}"><h
 
 Forms.tablesAdd = (d, form) => {
   const v = myVenue(), from = Number(d.from), count = Number(d.count), seats = Number(d.seats);
-  if (!(Number.isInteger(from) && from > 0 && Number.isInteger(count) && count >= 1 && count <= 60 && seats >= 1 && seats <= 30)) return formError(form, t('error.tables'));
+  if (!(Number.isInteger(from) && from > 0 && Number.isInteger(count) && count >= 1 && count <= 60 && Number.isInteger(seats) && seats >= 1 && seats <= 30)) return formError(form, t('error.tables'));
   const names = Array.from({ length: count }, (_, i) => String(from + i)), taken = names.filter(n => v.tables.some(x => x.name === n));
   if (taken.length) return formError(form, t('error.tableExists', { n: taken.slice(0, 4).join(', ') }));
   names.forEach(name => v.tables.push({ id: newId('t'), name, area: d.area.trim(), seats, code: tableCode() }));
@@ -72,12 +73,13 @@ Actions.codeOpen = d => {
 };
 Forms.tableEdit = (d, form) => {
   const v = myVenue(), x = Tables.get(v, form.dataset.id), name = d.name.trim(), seats = Number(d.seats);
-  if (!name || !(seats >= 1 && seats <= 30)) return formError(form, t('error.tables')); if (v.tables.some(y => y !== x && y.name === name)) return formError(form, t('error.tableExists', { n: name }));
+  if (!x || !name || !(Number.isInteger(seats) && seats >= 1 && seats <= 30)) return formError(form, t('error.tables')); if (v.tables.some(y => y !== x && y.name === name)) return formError(form, t('error.tableExists', { n: name }));
+  if (Bookings.of(v).some(b => Bookings.tableIds(b).includes(x.id) && Bookings.holds(b) && b.guests > seats + sum(v.tables.filter(table => table.id !== x.id && Bookings.tableIds(b).includes(table.id)), table=>table.seats))) return formError(form,t('mix.bookingInUse'));
   Tables.orders(v, x).forEach(o => { o.table = name; }); Object.assign(x, { name, area: d.area.trim(), seats }); Store.save(); UI.closeModal(); render(); UI.toast(t('common.saved'));
 };
-const tableInUse = (v, x) => { const busy = Tables.orders(v, x).length > 0; if (busy) UI.toast(t('table.inUse')); return busy; };
-Actions.tableDelete = d => { const v = myVenue(), x = Tables.get(v, d.id); if (!tableInUse(v, x)) UI.confirm(t('table.deleteTitle', { n: esc(x.name) }), t('table.deleteText'), t('common.delete'), 'tableDeleteYes', { id: x.id }, 'danger'); };
+const tableInUse = (v, x) => { const busy = Tables.orders(v, x).length > 0 || Bookings.of(v).some(b => Bookings.tableIds(b).includes(x.id) && Bookings.holds(b)); if (busy) UI.toast(t('mix.bookingInUse')); return busy; };
+Actions.tableDelete = d => { const v = myVenue(), x = Tables.get(v, d.id); if (x && !tableInUse(v, x)) UI.confirm(t('table.deleteTitle', { n: esc(x.name) }), t('table.deleteText'), t('common.delete'), 'tableDeleteYes', { id: x.id }, 'danger'); };
 Actions.tableDeleteYes = d => { const v = myVenue(), x = Tables.get(v, d.id); UI.closeModal(); if (x && !tableInUse(v, x)) { state.calls = state.calls.filter(c => c.tableId !== x.id || c.venueId !== v.id); v.tables = v.tables.filter(y => y !== x); Store.save(); } render(); };
-Actions.codeAsk = d => { const v = myVenue(), x = Tables.get(v, d.id); if (!tableInUse(v, x)) UI.confirm(t('table.newCode'), t('table.newCodeText'), t('table.newCode'), 'codeNew', { id: x.id }); };
+Actions.codeAsk = d => { const v = myVenue(), x = Tables.get(v, d.id); if (x && Tables.orders(v,x).length) return UI.toast(t('table.inUse')); if (x) UI.confirm(t('table.newCode'), t('table.newCodeText'), t('table.newCode'), 'codeNew', { id: x.id }); };
 Actions.codeNew = d => { const x = Tables.get(myVenue(), d.id); x.code = tableCode(); Store.save(); render(); Actions.codeOpen(d); UI.toast(t('table.newCodeDone')); };
 Actions.printCodes = () => window.print();

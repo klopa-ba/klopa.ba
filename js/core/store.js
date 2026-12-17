@@ -7,7 +7,9 @@ const Store = {
 
   load() {
     try { state = JSON.parse(localStorage.getItem(this.key)); this.rev = localStorage.getItem(this.revKey); } catch { state = null; }
-    if (!state || state.version !== 17) { this.first = !state; this.reset(); return; }
+    if ([17,18].includes(state?.version)) { installExamples(state.version === 17); this.save(); }
+    if (state?.version === 19) { installReservationTables(); this.save(); }
+    if (!state || state.version !== 20) { this.first = !state; this.reset(); return; }
     if (this.freshen()) this.save(); Subs.sync();
   },
   save() {
@@ -16,7 +18,7 @@ const Store = {
     try { localStorage.setItem(this.key, JSON.stringify(state, (key, value) => value === null && key && !/^\d+$/.test(key) ? undefined : value)); localStorage.setItem(this.revKey, this.rev); }
     catch { UI.toast(t('store.full')); }
   },
-  reset() { const lang = state?.lang; state = buildSeed(); seedBusiness(); if (lang) state.lang = lang; this.save(); },
+  reset() { const lang = state?.lang; state = buildSeed(); seedBusiness(); installExamples(true); if (lang) state.lang = lang; this.save(); },
 
   /** Takes over changes made in another tab. Returns true when something changed. */
   pull() {

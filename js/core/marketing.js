@@ -13,7 +13,7 @@ const Marketing = {
   state: (c, now = Date.now()) => c.stopped ? 'stopped' : c.pausedAt ? 'paused' : c.from > now ? 'scheduled' : c.to > now ? 'active' : 'ended',
   isLive: c => ['active', 'scheduled', 'paused'].includes(Marketing.state(c)),
   /** A venue stopped by Admin loses all its places at once. */
-  on: (v, kind) => v.status === 'active' && !v.adsBlocked && Marketing.all(v, kind).some(c => Marketing.state(c) === 'active'),
+  on: (v, kind) => v.status === 'active' && v.listed!==false && !v.adsBlocked && Marketing.all(v, kind).some(c => Marketing.state(c) === 'active'),
   /** The end of everything this venue has bought for a place; 0 when nothing is running or planned. */
   until: (v, kind) => Math.max(0, ...Marketing.all(v, kind).filter(Marketing.isLive).map(c => c.to)),
   /** Dishes reduced for online orders, the biggest reduction first. */
@@ -28,7 +28,7 @@ const Marketing = {
     return venues.filter(v => this.on(v, kind) && this.fits(v, kind)).map(v => ({ v, pos: this.posOf(v, kind) })).sort((a, b) => a.pos - b.pos || town(a.v) - town(b.v)).map(x => x.v);
   },
   /** What the home page shows for a town. Without a town: only the first venue of every town, so the page stays short. */
-  show(kind, city) { const list = this.row(kind, Venues.active().filter(v => !city || v.city === city)); return city ? list : list.filter((v, i) => list.findIndex(x => x.city === v.city) === i); },
+  show(kind, city) { const list = this.row(kind, Venues.listed().filter(v => !city || v.city === city)); return city ? list : list.filter((v, i) => list.findIndex(x => x.city === v.city) === i); },
   /** The order of the rows under the banners. A town without its own order uses the general one. */
   order(city) { const { rows, rowTown } = state.settings.ads, list = rowTown[city] || rows; return [...list, ...AD_ROWS.filter(k => !list.includes(k))]; },
 

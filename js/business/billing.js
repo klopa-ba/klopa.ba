@@ -46,18 +46,20 @@ Pages.business.billing = () => {
   const ask = (kind, ref, label, cls = 'light small') => Asks.waiting(v).some(r => r.kind === kind && r.ref === ref) ? UI.pill(t('ask.waiting'), 'amber') : UI.btn(label, 'planAsk', { kind, ref, cls, attrs: open ? '' : 'disabled' });
   const packs = state.settings.packages.map(p => `<article class="plan ${p.id === now ? 'mine' : ''}"><div class="row between"><h3>${esc(L(p))}</h3>${p.id === now ? UI.pill(t('sub.mine'), 'green') : ''}</div><p class="plan-price"><b class="num">${km(p.price)}</b> / ${t('common.month')}</p>${serviceList(p.services)}${p.id === now ? '' : ask('package', p.id, t('ask.package'), 'block')}</article>`).join('');
   const single = SERVICES.filter(s => s.id !== 'menu').map(s => { const ends = Subs.endsAt(v, s.id); return `<div class="list-line svc-line"><span class="feed-ic ${has(s.id) ? 'green' : ''}">${icon(s.icon)}</span><span class="grow"><strong>${t('svc.' + s.id)}</strong><br><small>${t('svc.text.' + s.id)}</small></span><span class="num">${km(state.settings.services[s.id])}/${t('common.mo')}</span>${ends ? UI.pill(t('sub.until', { n: fmtDate(addDays(ends, -1)) }), 'amber') : !has(s.id) ? ask('on', s.id, t('ask.one')) : extras.includes(s.id) ? ask('off', s.id, t('ask.stop')) : UI.pill(t('sub.inPackage'), 'green')}</div>`; }).join('');
-  const off = MODULES.filter(m => Modules.paid(v, m.id) && !Modules.on(v, m.id));
+  const off = MODULES.filter(m => !channels.includes(m.id) && Modules.paid(v, m.id) && !Modules.on(v, m.id));
   return workTitle(t('biz.billing'), t('bill.sub')) + `<div class="stack">
     <div class="grid-2" style="margin:0"><section class="panel"><div class="panel-head"><h2>${t('sub.now')}</h2>${Plans.isFree(v) ? UI.pill(Plans.text(v), 'green') : ''}</div>${subRows(v) || `<p class="muted sm">${t('sub.none')}</p>`}<small class="under">${t('sub.rule')}</small></section>
       <section class="panel"><div class="panel-head"><div><h2>${t('mkt.bill')}</h2><p>${t('bill.until', { n: monthName(key) })}</p></div></div>${billRows(lines)}<small class="under">${t('promo.payNote')}</small></section></div>
-    <section><h2 style="margin-bottom:12px">${t('sub.packages')}</h2><div class="plans">${packs}</div></section>
+    <a class="btn light" href="#business/services">${t('mix.setup')}</a>
+    <details><summary class="link">${t('mix.advanced')}</summary><section><h2 style="margin-bottom:12px">${t('sub.packages')}</h2><div class="plans">${packs}</div></section>
     <section class="panel"><div class="panel-head"><div><h2>${t('sub.single')}</h2><p>${t('sub.singleSub')}</p></div></div>${single}</section>
     ${off.length ? `<section class="panel"><div class="panel-head"><div><h2>${t('mod.offList')}</h2><p>${t('mod.offListSub')}</p></div></div>${off.map(m => `<div class="list-line svc-line"><span class="feed-ic">${icon(m.icon)}</span><span class="grow"><strong>${t(m.label)}</strong><br><small>${t('mod.text.' + m.id)}</small></span>${ask('module', m.id, t('ask.one'))}</div>`).join('')}</section>` : ''}
     <section class="panel row between wrap"><div class="grow"><h2>${t('bill.extra')}</h2><p class="sm muted">${t('bill.extraText')}</p></div><span class="row wrap"><a class="btn light small" href="#business/marketing">${t('mkt.title')}</a><a class="btn light small" href="#business/messages">${t('msg.title')}</a></span></section>
-    <section class="panel"><h2 style="margin-bottom:10px">${t('inv.mine')}</h2>${invoiceList(v)}</section></div>`;
+    </details><section class="panel"><h2 style="margin-bottom:10px">${t('inv.mine')}</h2>${invoiceList(v)}</section></div>`;
 };
 /** A request; nothing changes until Admin confirms it. Admin goes straight to the package page. */
 Actions.planAsk = d => {
+  if (Route.role==='business' && ['orders','tables','pickup','delivery','reservations'].includes(d.ref)) return go('business','services');
   const v = myVenue(); if (Route.role === 'admin') { go('admin', 'venue', `${v.id}~package`); return; }
   const price = ['off', 'module'].includes(d.kind) ? '' : km(Subs.price(d.kind === 'package' ? 'package' : 'service', d.ref));
   UI.confirm(esc(Asks.text(d)), `${price ? `<strong>${price} / ${t('common.month')}</strong>${Billing.rate() ? ` ${t('bill.noVat')}` : ''}<br>` : ''}${t({ off: 'ask.offText', module: 'ask.moduleText' }[d.kind] || 'ask.text')}`, t('ask.send'), 'planAskYes', { kind: d.kind, ref: d.ref });

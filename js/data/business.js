@@ -5,7 +5,7 @@
 /** [package, single services on top, older package and how many days ago it was changed] */
 const SUB_SEED = {
   'pizzeria-roma': ['all'], 'soni-han': ['all', [], ['sales', 24]], 'kafe-panonika': ['all'], 'kod-nane': ['all'], burgeraj: ['all'], 'neretvanski-tanjir': ['all', [], ['sales', 70]], 'vrbas-grill': ['sales', ['reports']],
-  'brzi-griz': ['', ['orders', 'campaigns', 'reports']], 'wok-kutija': ['', ['orders', 'campaigns']], 'kod-mehe': ['start', ['orders']], 'slatka-coska': ['start', ['orders']], 'pekara-zrno': ['start', ['orders']],
+  'brzi-griz': ['', ['orders', 'campaigns', 'reports', 'reservations']], 'wok-kutija': ['', ['orders', 'campaigns']], 'kod-mehe': ['start', ['orders']], 'slatka-coska': ['start', ['orders']], 'pekara-zrno': ['start', ['orders']],
   'pizza-bura': ['start', ['orders', 'reviews']], 'kafe-na-obali': ['start', ['orders']], 'pekara-jutro': ['start', ['orders']], 'pizza-talija': ['start', ['orders', 'campaigns']], vegeteka: ['sales'], 'rostilj-most': ['start'],
 };
 const CONTACT_STREETS = ['Industrijska', 'Poslovna', 'Trgovačka', 'Obrtnička'];

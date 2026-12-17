@@ -25,6 +25,7 @@ const newLimits = () => ({ dinein: 20, pickup: 20 });
 const newGuest = () => ({ guest: true, name: '', phone: '', city: '', address: '', addressNote: '', pos: null, addresses: [], favorites: [], orders: [], blocked: false });
 const newLoyalty = () => ({ active: false, earnIn: 'both', useIn: 'both', goal: 8, minSpend: 10, kind: 'amount', value: 10, dishId: null, needCode: true, needBill: true, dayLimit: 10 });
 /** Tables with their QR codes. Codes are fixed in the demo, so printed cards survive a reset. */
+const reservationSeedTables = [['A', 2, 2], ['A', 2, 4], ['A', 1, 8]];
 function buildTables(v, areas) {
   let n = 0; const rnd = seededRandom([...v.id].reduce((s, c) => s * 31 + c.charCodeAt(0) | 0, 7));
   return areas.flatMap(([area, count, seats]) => Array.from({ length: count }, () => ({ id: 't' + ++n, name: String(n), area, seats, code: Math.floor(rnd() * 36 ** 6).toString(36).padStart(6, 'k') })));
@@ -46,7 +47,7 @@ function buildVenue(v) {
     id: v.id, name: v.name, city: v.city, types: [...v.types], foods: [], cuisines: [...v.cuisines], halal: Boolean(v.halal), color: v.color, cover: v.cover, logo: v.logo, art: v.art,
     owner: v.owner, phone: v.phone, address: v.address, desc: v.desc, descEn: v.descEn,
     status: v.status || 'active', accepting: !v.closed, delivery: true, pickup: true,
-    workflow: SIMPLE_WORKFLOW.includes(v.id) ? 'simple' : 'full', dineIn: Boolean(dine), tables: dine ? buildTables(v, dine.areas) : [], loyalty, staff: [['u1', v.owner, v.phone, 'owner', '1111'], ...(STAFF_SEED[v.id] || []).map(([name, phone], i) => ['u' + (i + 2), name, phone, 'waiter', String(i + 2).repeat(4)])].map(([id, name, phone, role, pin]) => ({ id, name, phone, role, pin })),
+    workflow: SIMPLE_WORKFLOW.includes(v.id) ? 'simple' : 'full', dineIn: Boolean(dine), tables: buildTables(v, dine?.areas || (BOOKING_SEED[v.id] ? reservationSeedTables : [])), loyalty, staff: [['u1', v.owner, v.phone, 'owner', '1111'], ...(STAFF_SEED[v.id] || []).map(([name, phone], i) => ['u' + (i + 2), name, phone, 'waiter', String(i + 2).repeat(4)])].map(([id, name, phone, role, pin]) => ({ id, name, phone, role, pin })),
     prep: v.prep, limits: newLimits(),
     hours: [v.hours[2], v.hours[0], v.hours[0], v.hours[0], v.hours[0], v.hours[0], v.hours[1]].map(span), // index = Date.getDay()
     holidays: [], pos, zones, area: CityMap.rings(pos, ZONE_KM.slice(0, v.zones.length)), notice: offer.notice?.[0] || '', noticeEn: offer.notice?.[1] || '', noticeIn: 'both', sounds: newSounds(),
@@ -233,7 +234,7 @@ function buildSeed() {
   }
 
   return {
-    version: 17, cardLog, invoices: [], invoiceNo: {}, visits: {}, log: [], planRequests: [], feedback: [], lang: 'bs', seededOn: today, nextNumber: number + 1, customerId: 'c1', guest: newGuest(), businessVenueId: 'pizzeria-roma', sound: true,
+    version: 20, cardLog, invoices: [], invoiceNo: {}, visits: {}, log: [], planRequests: [], feedback: [], lang: 'bs', seededOn: today, nextNumber: number + 1, customerId: 'c1', guest: newGuest(), businessVenueId: 'pizzeria-roma', sound: true,
     cities: CITY_SEED.map(([id, name]) => ({ id, name, active: true })),
     types: structuredClone(TYPE_SEED), foods: structuredClone(FOOD_SEED), cuisines: structuredClone(CUISINE_SEED), filters: Object.fromEntries(FILTER_IDS.map(id => [id, true])),
     venues, customers, orders, reviews, complaints, messages, bookings,

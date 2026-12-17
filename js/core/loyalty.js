@@ -90,7 +90,7 @@ const Loyalty = {
   /** Online: a delivered or picked-up order earns a stamp; a declined or cancelled one returns the reward that was used. */
   follow(o) {
     const v = Venues.get(o.venueId); if (!v || o.type === 'dinein' || !o.customerId) return;
-    if (o.status === 'completed' && this.earns(v, o.type)) o.stamped = this.visit(v, o.customerId, round2(o.subtotal - (o.promoCut || 0)), { bill: o.id });
+    if (o.status === 'completed' && o.paidAt && !o.stamped && this.earns(v, o.type)) o.stamped = this.visit(v, o.customerId, round2(o.subtotal - (o.promoCut || 0)), { bill: o.id });
     if (['rejected', 'cancelled'].includes(o.status) && o.rewardStamps) { const c = this.card(v.id, o.customerId), n = o.rewardStamps; if (c) { c.stamps += n; c.redeemed--; c.saved = round2(c.saved - o.discount); this.log(v, c, 'back', 'auto', { d: n, bill: o.id }); } o.rewardStamps = 0; o.rewardBack = true; }
   },
 

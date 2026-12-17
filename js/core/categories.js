@@ -47,7 +47,7 @@ const Facts = {
    Inside "types", "foods", "cuisines" and "price" one match is enough (OR). Services and diets must all match (AND).
    Different groups must all match (AND). */
 const FILTER_EMPTY = () => ({ q: '', types: [], foods: [], services: [], cuisines: [], price: [], diets: [], open: false, free: false, promo: false, halal: false, rating: '', dist: '', time: '', prep: '' });
-const ORDER_WAYS = ['delivery', 'pickup', 'tables', 'reservations'], SERVICE_ICON = { delivery: 'bike', pickup: 'bag', tables: 'table', reservations: 'calendar' }, DIETS = ['vege', 'vegan', 'gf'];
+const ORDER_WAYS = ['menu', 'delivery', 'pickup', 'tables', 'reservations'], SERVICE_ICON = { menu:'menu', delivery: 'bike', pickup: 'bag', tables: 'table', reservations: 'calendar' }, DIETS = ['vege', 'vegan', 'gf'];
 const Filters = {
   /** Is a filter switched on by Admin? */
   has: id => state.filters[id] !== false,
@@ -56,14 +56,16 @@ const Filters = {
   /** null when the venue does not match, otherwise the dishes to show on its card. */
   match(v, b, town = Town.shown()) {
     if (town && v.city !== town || b.types.length && !b.types.some(x => v.types.includes(x))) return null;
-    if (b.services.some(s => !Modules.on(v, s) || s === 'delivery' && !Venues.delivers(v)) || b.cuisines.length && !b.cuisines.some(x => v.cuisines.includes(x))) return null;
+    if (b.services.some(s => s==='menu' ? v.publicMenu===false : !Modules.on(v, s) || s === 'delivery' && !Venues.delivers(v)) || b.cuisines.length && !b.cuisines.some(x => v.cuisines.includes(x))) return null;
     if (b.open && !Venues.isOpen(v) || b.rating && Venues.rating(v).avg < Number(b.rating) || b.halal && !v.halal || b.prep && v.prep > Number(b.prep)) return null;
     if (b.price.length && !b.price.includes(Facts.priceRange(v)) || b.free && !Facts.free(v) || b.promo && !Facts.promo(v)) return null;
     if (b.time) { const m = Facts.minutes(v); if (m === null || m > Number(b.time)) return null; }
     if (b.dist) { const far = Facts.km(v); if (far !== null && far > Number(b.dist)) return null; }
     const q = fold(b.q.trim()), narrow = b.foods.length || b.diets.length;
     // Food and diet have to fit the same dish: "vegan" and "pizza" mean a vegan pizza.
-    const fit = narrow ? v.items.filter(i => onMenu(v, i) && b.diets.every(d => Facts.suits(i, d)) && (!b.foods.length || Foods.of(i).some(x => b.foods.includes(x)))) : v.items;
+    const products = venueHasMenu(v) ? v.items : [];
+    const fit = narrow ? products.filter(i => onMenu(v, i) && b.diets.every(d => Facts.suits(i, d)) && (!b.foods.length || Foods.of(i).some(x => b.foods.includes(x)))) : products;
+    if (narrow && !venueHasMenu(v)) return null;
     if (narrow && !fit.length && (b.diets.length || !b.foods.some(x => v.foods.includes(x)))) return null;
     if (!q) return narrow ? fit : [];
     const hits = fit.filter(i => onMenu(v, i) && fold(i.name + ' ' + i.nameEn).includes(q)); if (hits.length) return hits;
@@ -72,7 +74,7 @@ const Filters = {
   },
   /** Categories of one row that still lead to a venue, plus the chosen ones so they can be switched off. */
   offered(kind, b, town = Town.shown()) {
-    const base = Venues.active().filter(v => this.match(v, { ...b, [kind]: [] }, town));
+    const base = Venues.listed().filter(v => this.match(v, { ...b, [kind]: [] }, town));
     return state[kind].filter(x => x.active !== false || b[kind].includes(x.id)).map(x => ({ x, on: base.some(v => this.match(v, { ...b, [kind]: [x.id] }, town)), picked: b[kind].includes(x.id) })).filter(o => o.on || o.picked);
   },
 };

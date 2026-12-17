@@ -3,7 +3,7 @@
    A venue pays a monthly price for a package or for single services. Klopa takes no commission on orders. */
 
 /* ---------------- Services a venue can have ---------------- */
-/** Prices and packages are in state.settings and can be changed in Admin. The menu is part of every subscription. */
+/** Prices and packages are in state.settings and can be changed in Admin. Standalone reservations do not require a menu. */
 const SERVICES = [
   { id: 'menu', icon: 'menu' }, { id: 'languages', icon: 'globe' }, { id: 'orders', icon: 'bike' }, { id: 'tables', icon: 'qr' }, { id: 'reservations', icon: 'calendar' },
   { id: 'loyalty', icon: 'gift' }, { id: 'campaigns', icon: 'percent' }, { id: 'reviews', icon: 'star' }, { id: 'reports', icon: 'chart' },
@@ -32,8 +32,8 @@ const Subs = {
   active: (v, at = Date.now()) => v.subs.filter(s => s.from <= at && (!s.to || s.to > at)),
   /** Lines that continue next month. */
   open: v => v.subs.filter(s => !s.to),
-  services: v => new Set(['menu', ...Subs.active(v).flatMap(Subs.covers)]),
-  has: (v, id) => id === 'menu' || Subs.active(v).some(s => Subs.covers(s).includes(id)),
+  services: v => new Set(Subs.active(v).flatMap(Subs.covers)),
+  has: (v, id) => Subs.active(v).some(s => Subs.covers(s).includes(id)),
   package: v => Subs.open(v).find(s => s.kind === 'package')?.ref || '',
   /** Single services paid on top of the package. */
   extras: v => Subs.open(v).filter(s => s.kind === 'service' && s.ref !== 'menu').map(s => s.ref),
@@ -46,15 +46,16 @@ const Subs = {
       A line that started today is simply removed, and going back to an old line continues it, so nobody pays twice by mistake. */
   change(v, pack, extras = []) {
     const today = startOfDay(), end = Subs.nextMonth(), inside = pack ? Subs.pack(pack).services : ['menu'];
-    const want = [pack ? ['package', pack] : ['service', 'menu'], ...extras.filter(x => !inside.includes(x)).map(x => ['service', x])], same = (s, [kind, ref]) => s.kind === kind && s.ref === ref;
+    const menu = pack || v.publicMenu !== false || extras.some(k=>['orders','tables'].includes(k)) || !extras.includes('reservations');
+    const want = [...(pack ? [['package',pack]] : menu ? [['service','menu']] : []), ...extras.filter(x => !inside.includes(x)).map(x => ['service', x])], same = (s, [kind, ref]) => s.kind === kind && s.ref === ref;
     v.subs = v.subs.filter(s => s.to || s.from < today || want.some(w => same(s, w)));
     for (const s of Subs.open(v)) if (!want.some(w => same(s, w))) s.to = end;
     for (const w of want) { const old = Subs.active(v).find(s => same(s, w)); if (old) old.to = null; else v.subs.push({ id: newId('s'), kind: w[0], ref: w[1], price: Subs.price(...w), from: today, to: null }); }
   },
-  /** Switches on the modules of new services and switches off the ones that are no longer paid for. */
+  /** Keeps newly purchased services off until joint setup and switches off the ones that are no longer paid for. */
   apply(v, before = null) {
     for (const m of MODULES) if (m.sub) {
-      const has = Subs.has(v, m.sub); if (before && has && !before.has(m.sub) && m.id !== 'loyalty') Modules.set(v, m.id, true); // the loyalty rules are the venue's decision
+      const has = Subs.has(v, m.sub); if (before && has && !before.has(m.sub) && !(m.id==='tables' && Modules.problem(v,m.id))) Modules.set(v, m.id, false);
       if (!has && m.flag && Modules.flag(v, m.id) && !(m.id === 'tables' && v.tables.some(x => Tables.orders(v, x).length))) Modules.set(v, m.id, false);
     }
   },
@@ -71,7 +72,7 @@ const Subs = {
 
   name: (kind, ref) => kind === 'package' ? `${t('sub.package')} ${L(Subs.pack(ref))}` : t('svc.' + ref),
   /** "Prodaja + Loyalty" or "Po izboru (3)" */
-  text(v) { const p = Subs.package(v), x = Subs.extras(v); return p ? L(Subs.pack(p)) + x.map(id => ` + ${t('svc.' + id)}`).join('') : Subs.open(v).length ? `${t('sub.custom')}: ${['menu', ...x].map(id => t('svc.' + id)).join(', ')}` : t('sub.none'); },
+  text(v) { const p = Subs.package(v), x = Subs.extras(v); return p ? L(Subs.pack(p)) + x.map(id => ` + ${t('svc.' + id)}`).join('') : Subs.open(v).length ? `${t('sub.custom')}: ${[...(Subs.has(v,'menu') ? ['menu'] : []), ...x].map(id => t('svc.' + id)).join(', ')}` : t('sub.none'); },
 };
 
 /* ---------------- Free months ---------------- */

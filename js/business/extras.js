@@ -4,7 +4,7 @@
 /* ---------------- Card with a QR code for a link, to print and put on a table or in the window ---------------- */
 const linkCard = (v, url, title, text) => `<div class="qr-card" style="--card:${esc(v.color)}"><header><strong>${esc(v.name)}</strong></header>${QR.svg(url, title)}<b class="link-title">${title}</b><p>${text}</p>${UI.logo()}</div>`;
 const CARDS = {
-  daily: v => [venueLink(v, 'daily=1'), t('daily.title'), t('card.dailyText')], rate: v => [venueLink(v, 'rate=1'), t('card.rate'), t('card.rateText')], menu: v => [venueLink(v), t('card.menu'), t('card.menuText')],
+  daily: v => [venueLink(v, 'daily=1'), t('daily.title'), t('card.dailyText')], rate: v => [venueLink(v, 'rate=1'), t('card.rate'), t('card.rateText')], menu: v => [venueLink(v, 'menu=1'), t('card.menu'), t('card.menuText')],
   en: v => [venueLink(v, 'lang=en'), 'Menu', 'Scan the code to read the menu in English.'], de: v => [venueLink(v, 'lang=de'), 'Speisekarte', 'Code scannen und die Karte auf Deutsch lesen.'], tr: v => [venueLink(v, 'lang=tr'), 'Menü', 'Kodu okutun, menüyü Türkçe okuyun.'],
 };
 const cardBox = (v, kind) => `<div class="card-box">${linkCard(v, ...CARDS[kind](v))}<div class="row wrap">${UI.btn(t('card.print'), 'cardPrint', { kind, ic: 'printer', cls: 'light small' })}${UI.btn(t('card.copy'), 'linkCopy', { url: CARDS[kind](v)[0], ic: 'link', cls: 'light small' })}</div></div>`;
@@ -12,7 +12,7 @@ const cardBox = (v, kind) => `<div class="card-box">${linkCard(v, ...CARDS[kind]
 Actions.cardPrint = d => { const v = myVenue(); printHtml(`<div class="card-sheet">${linkCard(v, ...CARDS[d.kind](v)).repeat(4)}</div>`, 'page'); };
 Actions.linkCopy = async d => { try { await navigator.clipboard.writeText(d.url); UI.toast(t('venue.copied')); } catch { UI.modal(t('card.copy'), `<p class="sm" style="overflow-wrap:anywhere">${esc(d.url)}</p>`); } };
 /** Only Admin sees the switch. */
-const moduleSwitch = (v, id) => Route.role !== 'admin' ? '' : UI.toggle(t(Modules.on(v, id) ? 'mod.isOn' : 'mod.isOff'), 'module', Modules.on(v, id), { id });
+const moduleSwitch = (v, id) => Route.role !== 'admin' || channels.includes(id) ? '' : UI.toggle(t(Modules.on(v, id) ? 'mod.isOn' : 'mod.isOff'), 'module', Modules.on(v, id), { id });
 /** Where to go when a service is off: Admin to the switches, the venue to the page where it can ask. */
 const modulesLink = () => Route.role === 'admin' ? `<a class="link" href="#business/modules">${t('mod.title')}</a>` : `<a class="link" href="#business/billing">${t('mod.askLink')}</a>`;
 

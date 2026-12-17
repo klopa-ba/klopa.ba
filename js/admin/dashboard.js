@@ -16,7 +16,11 @@ const Admin = {
     const open = { open: '08:00', close: '22:00' };
     const v = { id, name: d.name.trim(), city: d.city, types: d.types, foods: d.foods, cuisines: [], halal: false, color: colors[0], cover: colors[1], logo: d.name.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase(), art: [...new Set(arts)].slice(0, 3), owner: d.owner.trim(), phone: d.phone.trim(), address: d.address.trim(), desc: (d.desc || '').trim(), descEn: '',
       status: state.settings.reviewVenues ? 'pending' : 'active', accepting: true, delivery: true, pickup: true, workflow: 'full', dineIn: false, tables: [], loyalty: newLoyalty(), staff: newStaff(d.owner.trim(), d.phone.trim()), prep: 20, limits: { dinein: state.settings.lateMinutes, pickup: state.settings.lateMinutes }, notice: '', noticeEn: '', noticeIn: 'both', sounds: newSounds(), promos: [], hours: Array.from({ length: 7 }, () => ({ ...open })), holidays: [], pos: CityMap.middle(), zones: ZONES.map(n => ({ n, fee: 1 + n, mins: 5 + n * 5, min: 10, free: null })), area: CityMap.rings(CityMap.middle(), ZONE_KM.slice(0, 2)),
-      ...newAccount(d.pack, !state.settings.reviewVenues), messagesLeft: 0, adsBlocked: false, off: [], booking: newBooking(), ratingBase: { avg: 0, count: 0 }, joined: Date.now(), categories: [], items: [], optionGroups: buildOptionGroups() }; Subs.apply(v); return v;
+      ...newAccount(d.pack, !state.settings.reviewVenues), messagesLeft: 0, adsBlocked: false, off: [], booking: newBooking(), ratingBase: { avg: 0, count: 0 }, joined: Date.now(), categories: [], items: [], optionGroups: buildOptionGroups() };
+    if (d.choice) {
+      Object.assign(v,{setupNeeded:true, serviceRequest:d.choice, publicMenu:d.choice.keys.includes('menu'), listed:false, delivery:false, pickup:false, subs:[], off:['daily','marketing','messages','google','loyalty','promotions','reports']});
+    }
+    Subs.apply(v); return v;
   },
 };
 

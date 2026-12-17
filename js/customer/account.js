@@ -50,7 +50,7 @@ Forms.complaint = (d, form) => {
 
 /* ---------------- Favourites and profile ---------------- */
 Pages.customer.favorites = () => {
-  const list = Venues.active().filter(v => Customers.me().favorites.includes(v.id)), here = list.filter(v => Town.has(v)), away = list.filter(v => !Town.has(v)), grid = x => `<div class="venue-grid">${x.map(v => venueCard(v)).join('')}</div>`;
+  const list = Venues.listed().filter(v => Customers.me().favorites.includes(v.id)), here = list.filter(v => Town.has(v)), away = list.filter(v => !Town.has(v)), grid = x => `<div class="venue-grid">${x.map(v => venueCard(v)).join('')}</div>`;
   return `<div class="page"><h1 class="page-title">${t('nav.favorites')}</h1>${list.length ? `${here.length ? grid(here) : `<p class="muted">${t('town.noFav', { n: esc(Town.name()) })}</p>`}${away.length ? `<section class="section"><div class="section-head"><h2>${t('town.awayFav')}</h2></div>${grid(away)}</section>` : ''}` : UI.empty(t('fav.noneTitle'), t('fav.noneText'), `<a class="btn" href="#customer/home">${t('cart.browse')}</a>`, 'cake')}</div>`;
 };
 Pages.customer.profile = () => {
@@ -71,10 +71,11 @@ Forms.profile = (d, form) => {
 
 /* ---------------- Register a venue (lands in Admin as "pending") ---------------- */
 Pages.customer.partner = () => `<div class="page narrow"><header class="page-title"><h1>${t('partner.title')}</h1><p class="muted">${planOffer()}</p></header>
-  <form class="panel stack" data-form="partner"><div class="field-row">${UI.field(t('partner.venue'), 'name')}${UI.field(t('partner.owner'), 'owner')}${UI.field(t('common.phone'), 'phone', '', { type: 'tel' })}</div><div class="field-row">${UI.select(t('common.city'), 'city', state.cities.filter(c => c.active).map(c => [c.id, c.name]))}${UI.field(t('common.address'), 'address')}</div>${catFields()}${UI.area(t('partner.desc'), 'desc', '', { attrs: 'maxlength="160"' })}${packPicker()}${UI.error()}<div>${UI.submit(t('partner.send'))}</div></form></div>`;
+  <form class="panel stack" data-form="partner"><div class="field-row">${UI.field(t('partner.venue'), 'name')}${UI.field(t('partner.owner'), 'owner')}${UI.field(t('common.phone'), 'phone', '', { type: 'tel' })}</div><div class="field-row">${UI.select(t('common.city'), 'city', state.cities.filter(c => c.active).map(c => [c.id, c.name]))}${UI.field(t('common.address'), 'address')}</div>${catFields()}${UI.area(t('partner.desc'), 'desc', '', { attrs: 'maxlength="160"' })}${initialServices()}${UI.error()}<div>${UI.submit(t('partner.send'))}</div></form></div>`;
 Forms.partner = (d, form) => {
   if (d.name.trim().length < 2 || d.owner.trim().length < 2) return formError(form, t('error.name')); if (d.address.trim().length < 4) return formError(form, t('error.address')); if (!phoneOk(d.phone)) return formError(form, t('error.phone'));
   const cats = catValues(form); if (!cats.types.length) return formError(form, t('error.types'));
-  const v = Admin.newVenue({ ...d, ...cats }); state.venues.push(v); Store.save();
+  if (!initialChoice(form).keys.length) return formError(form,t('mix.choose'));
+  const v = Admin.newVenue({ ...d, ...cats, choice:initialChoice(form) }); state.venues.push(v); Store.save();
   go('customer', 'home'); UI.modal(t('partner.doneTitle'), `<p>${t(v.status === 'pending' ? 'partner.doneText' : 'partner.liveText', { n: esc(v.name) })}</p><div class="modal-foot">${UI.btn(t('common.ok'), 'close')}</div>`);
 };

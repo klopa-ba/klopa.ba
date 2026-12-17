@@ -32,6 +32,7 @@ const toMins = hhmm => { const [h, m] = hhmm.split(':').map(Number); return h * 
 const Venues = {
   get: id => byId(state.venues, id),
   active: () => state.venues.filter(v => v.status === 'active' && byId(state.cities, v.city)?.active),
+  listed: () => Venues.active().filter(v => v.listed !== false),
   cityName: v => byId(state.cities, v.city)?.name || '',
   /** The first two types, in singular: "Pizzerija, Restoran". */
   typeName: v => v.types.map(id => byId(state.types, id)).filter(Boolean).slice(0, 2).map(x => x.one ? L(x, 'one') : L(x)).join(', '),
@@ -53,7 +54,7 @@ const Venues = {
     const late = before && toMins(before.close) <= toMins(before.open) && mins < toMins(before.close);
     return Boolean(inside(today) || late);
   },
-  isOpen(v) { return v.accepting && this.withinHours(v, this.clock()); },
+  isOpen(v) { return (!Modules.takesOrders(v) || v.accepting) && this.withinHours(v, this.clock()); },
   /** Zones that cover at least one field of the map. */
   zones: v => v.zones.filter(z => v.area.includes(z.n)),
   delivers: v => v.delivery && /[123]/.test(v.area),
@@ -140,7 +141,7 @@ const Cart = {
   /** Services this guest can use now. A guest who scanned a table code always orders to that table. */
   services: v => Tables.session(v.id) ? ['dinein'] : ['delivery', 'pickup'].filter(s => s === 'delivery' ? Venues.delivers(v) : v[s]),
   /** Opens an empty cart for a venue with a service it actually offers. */
-  start(venue) { state.cart = { venueId: venue.id, type: this.services(venue)[0] || 'pickup', code: '', lines: [] }; },
+  start(venue) { state.cart = { venueId: venue.id, type: this.services(venue).find(s => s === venue.preferredOrder) || this.services(venue)[0] || 'pickup', code: '', lines: [] }; },
   /** Where to deliver: the customer's saved address in the venue's city. */
   get address() { return this.venue ? Addresses.current(Customers.me(), this.venue.city) : null; },
   get pos() { return this.address?.pos || null; },
@@ -153,13 +154,15 @@ const Cart = {
   /** Cart line with current menu prices; null when the dish is gone or unavailable. */
   detail(line, venue = this.venue, type = state.cart.type) {
     const item = venue && byId(venue.items, line.itemId); if (!onMenu(venue, item)) return null;
+    if (item.groups.some(id => byId(venue.optionGroups,id)?.type==='single' && line.choices[id]?.length!==1)) return null;
+    if (Object.entries(line.choices).some(([id,ids]) => !item.groups.includes(id) || ids.some(k=>!byId(byId(venue.optionGroups,id)?.choices || [],k)))) return null;
     const options = Object.entries(line.choices).flatMap(([gid, ids]) => { const g = byId(venue.optionGroups, gid); return g ? ids.map(id => byId(g.choices, id)).filter(Boolean).map(c => g.type === 'single' ? c : { ...c, extra: true }) : []; });
     return { item, options, without: item.parts.filter(p => line.without?.includes(p.id)), unit: round2(Sale.price(item, type) + options.reduce((s, o) => s + o.price, 0)) };
   },
   /** Drops dishes the venue has removed or switched off. Returns how many were dropped. */
   prune() {
     const before = state.cart.lines.length; if (!before) return 0;
-    if (!this.venue || this.venue.status !== 'active') { this.clear(); return before; }
+    if (!this.venue || this.venue.status !== 'active' || !this.services(this.venue).length) { this.clear(); return before; }
     state.cart.lines = state.cart.lines.filter(l => this.detail(l));
     const c = state.cart, v = this.venue;
     const services = this.services(v); if (!services.includes(c.type)) c.type = services[0] || 'pickup';
@@ -223,7 +226,7 @@ const Orders = {
     state.orders.push(o); return o;
   },
   /** 'full' = every step, 'simple' = New, In progress, Completed. Each venue chooses; switching is safe at any time. */
-  isSimple: o => Venues.get(o.venueId)?.workflow === 'simple',
+  isSimple: o => Venues.get(o.venueId)?.workflow === 'simple' && !Venues.get(o.venueId)?.screens?.some(k => k==='kitchen' || k==='driver'),
   next(o) {
     if (this.isSimple(o)) return o.status === 'new' ? 'preparing' : this.isLive(o) ? 'completed' : undefined;
     return { new: 'accepted', accepted: 'preparing', preparing: 'ready', ready: o.type === 'delivery' ? 'delivering' : 'completed', delivering: 'completed' }[o.status];
@@ -255,14 +258,20 @@ const Orders = {
   simulate(venue) {
     const items = venue.items.filter(i => onMenu(venue, i)); if (!items.length) return null;
     const pick = a => a[Math.floor(Math.random() * a.length)];
-    const pool = state.customers.filter(c => c.city === venue.city && c.id !== state.customerId && !c.blocked), c = pick(pool.length ? pool : state.customers);
-    const table = venue.dineIn && venue.tables.length && (Math.random() < .4 || !venue.delivery && !venue.pickup) ? pick(venue.tables) : null, noProfile = Boolean(table) && Math.random() < .5;
+    const open = type => venue.accepting && !venue.paused?.includes(type);
+    const pool = state.customers.filter(c => c.city === venue.city && c.id !== state.customerId && !c.blocked);
+    const nearby = open('delivery') && Venues.delivers(venue) ? pool.filter(c => Venues.zoneAt(venue, c.pos)) : [];
+    const pickup = open('pickup') && venue.pickup;
+    const table = open('dinein') && venue.dineIn && venue.tables.length && (Math.random() < .4 || !nearby.length && !pickup) ? pick(venue.tables) : null;
+    const delivery = !table && nearby.length && (!pickup || Math.random() < .7);
+    if (!table && !delivery && !pickup) return null;
+    const c = pick(delivery ? nearby : pool.length ? pool : state.customers), noProfile = Boolean(table) && Math.random() < .5;
+    const zone = delivery ? Venues.zoneAt(venue, c.pos) : null;
     const chosen = [...items].sort(() => Math.random() - .5).slice(0, 1 + Math.floor(Math.random() * 3));
     const lines = chosen.map(i => {
       const options = i.groups.map(id => byId(venue.optionGroups, id)).filter(g => g?.type === 'single').map(g => { const x = pick(g.choices); return { name: x.name, nameEn: x.nameEn, price: x.price }; });
-      return { itemId: i.id, name: i.name, nameEn: i.nameEn, qty: 1 + Math.floor(Math.random() * 2), unit: round2(Sale.price(i, table ? 'dinein' : 'delivery') + options.reduce((s, o) => s + o.price, 0)), options, without: i.parts.filter(() => Math.random() < .15).map(p => ({ name: p.name, nameEn: p.nameEn })), note: '' };
+      return { itemId: i.id, name: i.name, nameEn: i.nameEn, qty: 1 + Math.floor(Math.random() * 2), unit: round2(Sale.price(i, table ? 'dinein' : zone ? 'delivery' : 'pickup') + options.reduce((s, o) => s + o.price, 0)), options, without: i.parts.filter(() => Math.random() < .15).map(p => ({ name: p.name, nameEn: p.nameEn })), note: '' };
     });
-    const zone = !table && venue.delivery && (!venue.pickup || Math.random() < .7) ? Venues.zoneAt(venue, c.pos) : null;
     let subtotal = sum(lines, l => l.qty * l.unit);
     if (zone) while (subtotal < zone.min && lines[0].unit > 0) { lines[0].qty++; subtotal = sum(lines, l => l.qty * l.unit); }
     const fee = zone && !(zone.free && subtotal >= zone.free) ? zone.fee : 0, total = round2(subtotal + fee);
@@ -324,9 +333,10 @@ const Tables = {
 const Stats = {
   completed: list => list.filter(o => o.status === 'completed'),
   between: (list, from, to = Infinity) => list.filter(o => o.createdAt >= from && o.createdAt < to),
+  cashOn(list, day) { return this.paid(list).filter(o=>startOfDay(o.paidAt)===startOfDay(day)); },
   onDay(list, day) { return this.between(list, day, addDays(day, 1)); },
   /** Money already in the till: a served table counts once its bill is settled. */
-  paid: list => Stats.completed(list).filter(o => !Orders.isUnpaid(o)),
+  paid: list => Stats.completed(list).filter(o => o.paidAt),
   revenue: list => sum(Stats.completed(list), o => o.total),
   /** [{day, orders}] for the last n days including today */
   perDay(list, n) { return Array.from({ length: n }, (_, i) => { const day = addDays(startOfDay(), i - n + 1); return { day, orders: this.onDay(list, day) }; }); },

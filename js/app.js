@@ -5,7 +5,7 @@ const Route = { role: 'customer', page: 'home', param: '' };
 const Layouts = { customer: customerLayout, business: workspaceLayout, admin: workspaceLayout, changes: changesLayout };
 
 /* ---------------- Demo bar (always on top) ---------------- */
-const demoBar = () => `<div class="demo-bar"><span class="demo-tag">DEMO</span><div class="role-switch" role="group" aria-label="${t('demo.roles')}">${['customer', 'business', 'admin', 'changes'].map(r => `<button class="${Route.role === r ? 'active' : ''}" aria-pressed="${Route.role === r}" data-act="role" data-to="${r}">${t('demo.' + r)}${r === 'changes' ? UI.count(newChanges()) : ''}</button>`).join('')}</div><button class="demo-reset" data-act="resetAsk">${t('demo.reset')}</button></div>`;
+const demoBar = () => `<div class="demo-bar"><span class="demo-tag">DEMO</span><div class="role-switch" role="group" aria-label="${t('demo.roles')}">${['customer', 'business', 'admin', 'changes'].map(r => `<button class="${Route.role === r ? 'active' : ''}" aria-pressed="${Route.role === r}" data-act="role" data-to="${r}">${t('demo.' + r)}${r === 'changes' ? UI.count(newChanges()) : ''}</button>`).join('')}</div><button class="demo-reset demo-examples" data-act="examples">${t("mix.sample")}</button><button class="demo-reset" data-act="resetAsk">${t('demo.reset')}</button></div>`;
 const langSwitch = () => state.settings.english ? `<div class="segment lang-switch" role="group" aria-label="${t('nav.language')}">${['bs', 'en'].map(l => `<button class="${state.lang === l ? 'active' : ''}" aria-pressed="${state.lang === l}" data-act="lang" data-to="${l}">${l.toUpperCase()}</button>`).join('')}</div>` : '';
 
 const lastPage = {}; // where each role was left, so switching roles returns to the same place
@@ -15,8 +15,8 @@ Actions.resetAsk = () => UI.confirm(t('demo.resetTitle'), t('demo.resetText'), t
 Actions.resetYes = () => { Store.reset(); checkout = null; cashDay = null; Object.assign(Browse, FILTER_EMPTY(), { city: '', sort: 'top' }); venueQuery = ''; messageDraft = null; billMonth = ''; AdminVenues.only = ''; Loy.venueId = ''; Loy.tab = 'cards'; Object.assign(Mkt, { days: 30, kind: '', status: 'live', city: '', q: '', view: 'list', msgQ: '' }); adSeen.clear(); Browse.via = null; Feed.last = null; Entry.clear(); OrderHistory.clear(); Board.filter = ''; Board.reset(); Object.keys(lastPage).forEach(k => delete lastPage[k]); UI.closeModal(); go('customer', 'home'); UI.toast(t('demo.resetDone')); };
 
 /* ---------------- Router: #role/page/param ---------------- */
-function go(role, page = 'home', param = '') {
-  if (role === 'business' && Route.role === 'admin' && Route.page === 'venue') { state.businessVenueId = myVenue().id; Store.save(); } // from the venue page in Admin: continue with the same venue
+function go(role, page = 'home', param = '', keepSelection = false) {
+  if (!keepSelection && role === 'business' && Route.role === 'admin' && Route.page === 'venue') { state.businessVenueId = myVenue().id; Store.save(); } // from the venue page in Admin: continue with the same venue
   const hash = `#${role}/${page}${param ? '/' + encodeURIComponent(param) : ''}`;
   if (location.hash === hash) { render(); return; }
   location.hash = hash; route();
@@ -29,16 +29,21 @@ function route() {
   // Direct venue link: index.html?venue=pizzeria-roma
   const query = new URLSearchParams(location.search), direct = query.get('venue');
   if (!role && direct) {
-    [role, page, param] = ['customer', query.get('daily') ? 'daily' : query.get('rate') ? 'rate' : 'venue', direct];
+    [role, page, param] = ['customer', query.has('menu') ? 'menu' : query.has('reserve') ? 'reserve' : query.get('daily') ? 'daily' : query.get('rate') ? 'rate' : 'venue', direct];
     if (query.get('lang')) { Langs.set(query.get('lang')); Store.save(); } // link or QR code for one language
     // QR code on a table: index.html?venue=pizzeria-roma&t=CODE
     const code = query.get('t'), v = Venues.get(direct);
     if (code) { if (Store.first) Customers.signOut(); /* someone who just scanned the code on their own phone has no profile yet */ const ok = Tables.enter(v, code); Store.save(); setTimeout(() => UI.toast(ok ? t('table.welcome', { n: Tables.session(v.id).name }) : t('table.badCode')), 50); }
   }
+  // Legacy QR codes and bookmarks are section links within the shop profile.
+  const section = role === 'customer' && ['menu','reserve'].includes(page) ? page : '';
+  if (section) page = 'venue';
   if (!Pages[role]) role = 'customer'; if (!Pages[role][page]) page = 'home';
   if (role !== Route.role) Board.reset(); if (role !== 'changes') LogSeen.from = null;
-  Object.assign(Route, { role, page, param: param ? decodeURIComponent(param) : '' }); lastPage[role] = [page, Route.param];
+  try { param = param ? decodeURIComponent(param) : ''; } catch { page = 'home'; param = ''; }
+  Object.assign(Route, { role, page, param }); lastPage[role] = [page, Route.param];
   UI.closeModal(); render(); window.scrollTo(0, 0);
+  if (section) Actions.profileJump({id:section});
 }
 
 /** Draws the current page. Keeps the cursor, scroll position and open scroll areas. */
