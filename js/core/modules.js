@@ -103,7 +103,7 @@ const Bookings = {
   },
   freeTables(v, b, list = state.bookings) {
     const used = new Set(this.around(v,b.at,b.id,list).flatMap(booking => this.tableIds(booking)));
-    return v.tables.filter(table => !used.has(table.id));
+    return v.tables.filter(table => table.reservable !== false && !used.has(table.id));
   },
   tables(v, b, list = state.bookings) { return this.freeTables(v,b,list).filter(table => table.seats >= b.guests); },
   assignmentFits(v, b, ids) {

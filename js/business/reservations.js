@@ -43,7 +43,7 @@ function calendarAvailability(v, day) {
   const canBook = v.booking.on && at >= Date.now() && slot.free;
   return `<section class="panel stack">
     ${UI.select(t('book.time'),'calendar-time',slots.map(slot=>[slot.at,fmtTime(slot.at)]),at,'data-change="bookingCalendarTime"')}
-    ${floorAreas(v).map(area=>`<section class="floor-area stack"><h3>${esc(area)}</h3>${floorCanvas(v,area,table=>{
+    ${v.floorEngine ? floorEngineFrame('calendar',v,at,canBook) : floorAreas(v).map(area=>`<section class="floor-area stack"><h3>${esc(area)}</h3>${floorCanvas(v,area,table=>{
       const booking = overlaps.find(b=>Bookings.tableIds(b).includes(table.id));
       const label = t('table.n',{n:esc(table.name)});
       const description = `<strong>${label}</strong><small>${plural(table.seats,'guests')}</small>`;
@@ -82,9 +82,11 @@ Changes.bookingDate = el => {
 };
 let movingFloorTable = null;
 function reservationTables(v) {
+  const editor = `<section class="panel stack"><h2>${t('floor.engineEdit')}</h2><p>${t('floor.engineHint')}</p><div>${UI.btn(t('floor.engineEdit'),'floorEngineOpen',{cls:'green',ic:'table'})}</div></section>`;
+  if (v.floorEngine) return editor;
   const areas=floorAreas(v);
   const moving = Tables.get(v, movingFloorTable);
-  return `<div class="stack"><section class="panel stack"><div class="row between wrap"><h2>${t('floor.title')}</h2>${UI.btn(t('floor.addArea'),'floorAreaAdd',{cls:'light'})}</div>
+  return `<div class="stack">${editor}<section class="panel stack"><div class="row between wrap"><h2>${t('floor.title')}</h2>${UI.btn(t('floor.addArea'),'floorAreaAdd',{cls:'light'})}</div>
     ${moving ? `<div class="notice row between wrap"><span>${t('floor.moveHint',{n:esc(moving.name)})}</span>${UI.btn(t('common.back'),'floorMoveCancel',{cls:'light small'})}</div>` : `<p class="sm muted">${t('floor.ownerHint')}</p>`}
     ${areas.map(area=>`<section class="floor-area stack"><div class="row between"><h3>${esc(area)}</h3>${UI.btn(t('floor.resize'),'floorResize',{area,cls:'light small'})}</div>
       ${floorCanvas(v,area,table=>`<button type="button" class="floor-table ${moving===table?'selected':''}" data-act="floorPlace" data-floor-drag${data({id:table.id,venue:v.id})}><strong>${t('table.n',{n:esc(table.name)})}</strong><small>${plural(table.seats,'guests')}</small></button>`,
@@ -92,6 +94,11 @@ function reservationTables(v) {
     </section>`).join('')}
     </section>${tableAddForm(v,true)}</div>`;
 }
+Actions.floorEngineOpen = () => {
+  const v=myVenue();
+  UI.modal(t('floor.engineEdit'),floorEngineFrame('edit',v),{wide:true,sub:esc(v.name)});
+  $('#modal').classList.add('floor-engine-dialog');
+};
 Actions.floorResize = d => {
   const size=floorDimensions(myVenue(),d.area);
   UI.modal(t('floor.resize'),`<form class="stack" data-form="floorResize" data-area="${esc(d.area)}">${UI.field(t('floor.cols'),'cols',size.cols,{type:'number',attrs:'min="2" max="12" required'})}${UI.field(t('floor.rows'),'rows',size.rows,{type:'number',attrs:'min="2" max="12" required'})}${UI.error()}${UI.submit(t('common.save'))}</form>`);

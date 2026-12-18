@@ -45,6 +45,8 @@ Every venue has one profile at `index.html?venue=ID`. Existing links ending in `
 
 ### Demonstrate the reservation calendar
 
+Open **Business → Reservations → Reservation tables → Edit floor plan** to use the SVG editor. It starts with the shop’s existing tables. Create floors and sections, drag and resize tables, or add walls, doors and other objects. Choose **Save layout** to apply the plan. The reservation calendar and customer booking form then show the saved plan. The reservation list, timeline, table assignments and availability still use the shop’s existing booking records.
+
 In Business → Reservations → Reservation tables, add a floor or area and add tables with that area name. The layout displays tables as touch friendly cards grouped by area. In the customer reservation form, choose a time and select one or more free tables. Occupied tables appear grey without guest details. A selected table request awaits owner confirmation, and the owner can change the assignment before confirming. The layout uses a grid of cards and does not include image uploads or free positioning.
 
 Use **Resize area** to set each area's grid dimensions. Tap **+** on an empty grid cell to add a table. Drag a table with a mouse or finger and release it over an empty cell. You can also tap a table, choose **Move table**, and tap an empty cell in the same area or another area. The customer reservation form uses the saved layout and marks occupied tables for the chosen time. **Timeline** shows reservations against a horizontally scrollable hourly scale. Customers can also request an area. Reservation duration follows the shop's configured hold time.

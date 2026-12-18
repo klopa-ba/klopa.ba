@@ -110,6 +110,8 @@ function floorCanvas(v, area, renderTable, renderEmpty = null) {
 function floorPlan(v, at, selected = [], mode = 'guest', skip = null) {
   const areas = floorAreas(v);
   const free = at ? new Set(Bookings.freeTables(v,{at,id:skip}).map(table=>table.id)) : new Set();
+  if (v.floorEngine && mode==='guest') return `<section class="floor-plan stack"><h3>${t('floor.title')}</h3><small>${t('floor.hint')}</small>
+    ${floorEngineFrame('pick',v,at)}<small id="floor-engine-selection" aria-live="polite">${floorEngineSelection(v,selected)}</small></section>`;
   return `<section class="floor-plan stack"><h3>${t('floor.title')}</h3><small>${t('floor.hint')}</small>
     ${areas.map(area=>`<details open class="floor-area"><summary>${esc(area)}</summary>${floorCanvas(v,area,table=>{
       const available = free.has(table.id), active=selected.includes(table.id);
@@ -117,14 +119,19 @@ function floorPlan(v, at, selected = [], mode = 'guest', skip = null) {
       return mode==='guest' ? `<button type="button" class="floor-table ${available?'free':'booked'} ${active?'selected':''}" data-act="floorSelect" data-id="${esc(table.id)}" aria-pressed="${active}" ${available?'':'disabled'}>${content}</button>` : `<div class="floor-table ${at?(available?'free':'booked'):''}">${content}</div>`;
     })}</details>`).join('')}</section>`;
 }
+function floorEngineSelection(v, ids) {
+  return ids.length ? t('floor.engineSelected',{tables:esc(ids.map(id=>Tables.get(v,id)?.name).filter(Boolean).join(', '))}) : '';
+}
 Actions.floorSelect = (d, button) => {
   if (!bookDraft?.at || bookDraft.staff) return;
   const v=Venues.get(bookDraft.venueId);
   if (!Bookings.freeTables(v,{at:bookDraft.at,id:bookDraft.edit}).some(table=>table.id===d.id)) return;
   bookDraft.tableIds=bookDraft.tableIds.includes(d.id)?bookDraft.tableIds.filter(id=>id!==d.id):[...bookDraft.tableIds,d.id];
   const selected = bookDraft.tableIds.includes(d.id);
-  button.classList.toggle('selected', selected);
-  button.setAttribute('aria-pressed', String(selected));
+  button?.classList.toggle('selected', selected);
+  button?.setAttribute('aria-pressed', String(selected));
+  const selection=$('#floor-engine-selection');
+  if (selection) selection.innerHTML=floorEngineSelection(v,bookDraft.tableIds);
   showBookRequestHint();
 };
 function showBookSelection() {
@@ -164,13 +171,15 @@ Forms.booking = (d, form) => {
   const preferred = !chosen.length && values.areaPreference ? Bookings.freeTables(v,seating).filter(table=>(table.area||t('floor.default'))===values.areaPreference && table.seats>=guests).sort((a,b)=>a.seats-b.seats)[0]?.id : null;
   const tableIds = Bookings.assignmentFits(v,seating,chosen) ? chosen : preferred ? [preferred] : Bookings.suggestedTables(v,seating);
   if (!tableIds.length) return formError(form,t('book.taken'));
+  const previousTables = Bookings.tableIds(prev);
   const keepConfirmation = prev?.status === 'confirmed' && prev.at === at && prev.guests === guests
-    && tableIds.length > 1 && tableIds.every(id=>chosen.includes(id));
-  const b = prev || Bookings.add(v, { ...values, tableIds, requestedTable:!staff && (bookDraft.tableIds.length>0 || !!values.areaPreference) }, staff);
+    && tableIds.length===previousTables.length && tableIds.every(id=>previousTables.includes(id));
+  const requestedTable = !staff && (bookDraft.tableIds.length>0 || !!values.areaPreference);
+  const b = prev || Bookings.add(v, { ...values, tableIds, requestedTable }, staff);
   if (prev) {
     Object.assign(b, values);
     Bookings.assign(b,tableIds);
-    Bookings.set(b, keepConfirmation || (v.booking.auto && tableIds.length === 1) ? 'confirmed' : 'pending', { told: [] });
+    Bookings.set(b, keepConfirmation || (v.booking.auto && tableIds.length === 1 && !requestedTable) ? 'confirmed' : 'pending', { told: [] });
   } else if (!staff && contact) (state.guestBookings ||= []).push(b.id);
   Store.save(); UI.closeModal();
   if (staff || prev && Route.page === 'bookings') render();

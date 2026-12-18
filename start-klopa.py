@@ -28,7 +28,13 @@ class DemoHandler(SimpleHTTPRequestHandler):
             Path("."), Path("index.html")
         )
         is_asset = relative.parts and relative.parts[0] in ("css", "img", "js") and target.is_file()
-        if not (is_page or is_asset):
+        engine = Path("klopa-floor-engine")
+        is_floor_engine = target.is_file() and (
+            relative == engine / "index.html"
+            or relative.is_relative_to(engine / "css")
+            or relative.is_relative_to(engine / "js")
+        )
+        if not (is_page or is_asset or is_floor_engine):
             self.send_error(404)
             return None
         return super().send_head()

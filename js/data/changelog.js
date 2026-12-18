@@ -6,6 +6,11 @@
    area: customer | business | admin | demo      kind: new | change | fix | remove
    link (optional): the page that shows the change, for example '#admin/marketing/positions' */
 const CHANGELOG = [
+  { date: '2026-12-18', title: 'Uređivač tlocrta u rezervacijama', titleEn: 'Floor plan editor in Reservations',
+    items: [
+      ['business','new','Uredite spratove, zone, stolove i objekte u vizuelnom uređivaču. Sačuvani tlocrt se prikazuje u kalendaru.','Edit floors, sections, tables and objects visually. The saved plan appears in the calendar.','#business/reservations'],
+      ['customer','change','Izaberite slobodan sto na istom tlocrtu koji koristi objekat.','Choose an available table on the same plan the shop uses.']
+    ] },
   { date: '2026-12-18', title: 'Pregled karte i pokretanje demoa', titleEn: 'Street overview and demo launcher',
     items: [['business','fix','Demo otvoren s diska prikazuje pregled ulica. Pokrenite Start Klopa.cmd za crtanje zona.','The demo shows a street overview when opened from disk. Start Klopa.cmd opens the drawing editor.','#business/delivery']] },
   { date: '2026-12-18', title: 'Ulična karta u postavkama dostave', titleEn: 'Street map in delivery settings',
