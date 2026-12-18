@@ -61,7 +61,7 @@ const Feed = {
       if (o.source !== 'staff') out.push({ id: o.id, at: o.createdAt, cat: 'orders', ic: CHANNEL_ICON[o.type], tone: 'green', title: o.type === 'dinein' ? t('feed.orderTable', { n: o.table }) : t('feed.order.' + o.type), text, ...open });
       const off = o.history.find(h => h.s === 'cancelled'); if (off) out.push({ id: o.id + 'x', at: off.at, cat: 'orders', ic: 'x', tone: 'red', title: t('feed.cancelled'), text, ...open });
     }
-    for (const c of Tables.calls(v)) out.push({ id: c.id, at: c.at, cat: 'guests', ic: 'bell', tone: 'red', title: t('table.alert.' + c.kind, { n: Tables.get(v, c.tableId)?.name }), text: t('feed.callText'), href: '#business/tables' });
+    for (const c of Tables.calls(v)) out.push({ id: c.id, at: c.at, cat: 'guests', ic: 'bell', tone: 'red', title: t('table.alert.' + c.kind, { n: Tables.get(v, c.tableId)?.name }), text: c.items?.length ? c.items.map(item=>item.qty+' × '+L(item)).join(', ') : t('feed.callText'), href: '#business/orders' });
     for (const b of Bookings.of(v)) {
       const text = `${b.name}, ${fmtWhen(b.at)}, ${plural(b.guests, 'guests')}`;
       if (b.source === 'app' && b.createdAt > from) out.push({ id: b.id, at: b.createdAt, cat: 'guests', ic: 'calendar', tone: 'green', title: t('feed.book'), text, href: '#business/reservations' });

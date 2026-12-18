@@ -56,12 +56,19 @@ const Venues = {
   },
   isOpen(v) { return (!Modules.takesOrders(v) || v.accepting) && this.withinHours(v, this.clock()); },
   /** Zones that cover at least one field of the map. */
-  zones: v => v.zones.filter(z => v.area.includes(z.n)),
-  delivers: v => v.delivery && /[123]/.test(v.area),
+  zones: v => v.zones.filter(z => v.liveDelivery ? v.liveDelivery.zones[z.n]?.length >= 3 : v.area.includes(z.n)),
+  delivers: v => v.delivery && Venues.zones(v).length > 0,
   /** Delivery zone of a point on the map; null when the venue does not deliver there. */
-  zoneAt(v, pos, limit = state.settings.radius) { return pos && CityMap.distance(v.pos, pos) <= limit ? v.zones.find(z => z.n === Number(v.area[CityMap.cellAt(pos)])) || null : null; },
+  zoneAt(v, pos, limit = state.settings.radius) {
+    if (!pos) return null;
+    if (v.liveDelivery) {
+      if (!GeoDelivery.isPin(pos) || GeoDelivery.distance(v.liveDelivery.shop,pos) > limit) return null;
+      return this.zones(v).sort((a,b)=>a.n-b.n).find(z=>GeoDelivery.contains(v.liveDelivery.zones[z.n],pos)) || null;
+    }
+    return !GeoDelivery.isPin(pos) && CityMap.distance(v.pos,pos) <= limit ? v.zones.find(z=>z.n===Number(v.area[CityMap.cellAt(pos)])) || null : null;
+  },
   /** Approximate drive from the venue: streets are about a third longer than a straight line, 25 km/h in town, two minutes to park. */
-  drive(v, pos) { const km = CityMap.distance(v.pos, pos) * 1.35; return { km: Math.max(.1, Math.round(km * 10) / 10), mins: Math.max(3, Math.round(km / 25 * 60 + 2)) }; },
+  drive(v, pos) { const km = (GeoDelivery.isPin(pos) ? GeoDelivery.distance(v.liveDelivery?.shop,pos) : CityMap.distance(v.pos,pos)) * 1.35; return Number.isFinite(km) ? { km: Math.max(.1, Math.round(km * 10) / 10), mins: Math.max(3, Math.round(km / 25 * 60 + 2)) } : null; },
   lowestFee(v) { return this.delivers(v) ? Math.min(...this.zones(v).map(z => z.fee)) : null; },
   lowestMin(v) { return this.delivers(v) ? Math.min(...this.zones(v).map(z => z.min)) : 0; },
   /** Smallest order with free delivery, or null. */
@@ -236,7 +243,20 @@ const Orders = {
   who: o => o.name || t('table.guest'),
   /** Served at the table, but the bill is not settled yet. */
   isUnpaid: o => o.type === 'dinein' && o.status === 'completed' && !o.paidAt,
-  move(o, status, extra = {}) { Object.assign(o, extra, { status }); o.history.push({ s: status, at: Date.now() }); Loyalty.follow(o); },
+  move(o, status, extra = {}) { Object.assign(o, extra, { status }); if (status !== 'preparing') delete o.autoCompleteAt; o.history.push({ s: status, at: Date.now() }); Loyalty.follow(o); },
+  syncTimed() {
+    let changed = false;
+    for (const o of state.orders) {
+      if (o.type === 'dinein' && ['accepted','preparing'].includes(o.status) && !o.autoCompleteAt) {
+        o.autoCompleteAt = (this.acceptedAt(o) || o.createdAt) + (o.prep || Venues.get(o.venueId)?.prep || 20) * MIN;
+        changed = true;
+      }
+      if (!o.autoCompleteAt || o.autoCompleteAt > Date.now() || (o.status !== 'preparing' && !(o.type === 'dinein' && o.status === 'accepted'))) continue;
+      this.move(o, 'completed', { completedByTimer: true });
+      changed = true;
+    }
+    return changed;
+  },
 
   /** Steps shown to the customer. */
   steps(o) { return this.isSimple(o) ? ['new', 'preparing', 'completed'] : ['new', 'accepted', 'preparing', ...({ delivery: ['delivering'], pickup: ['ready'] }[o.type] || []), 'completed']; },
@@ -291,7 +311,7 @@ const Tables = {
   /** The table this guest is sitting at, or null. */
   session(venueId) {
     const s = state.table, v = s && s.venueId === venueId && Venues.get(venueId), table = v && v.dineIn ? this.get(v, s.tableId) : null;
-    return table && table.code === s.code ? table : null;
+    return table && table.code === s.code && Date.now() - s.at < (v.qrRules?.session || 180) * MIN ? table : null;
   },
   /** Opens the menu for a table. Returns false when the code is no longer valid. */
   enter(v, code) {
@@ -302,7 +322,7 @@ const Tables = {
   },
   leave() { state.table = null; },
   orders: (v, table) => state.orders.filter(o => o.type === 'dinein' && o.venueId === v.id && o.tableId === table.id && (Orders.isLive(o) || Orders.isUnpaid(o))),
-  calls: (v, table) => state.calls.filter(c => c.venueId === v.id && (!table || c.tableId === table.id)),
+  calls: (v, table) => state.calls.filter(c => c.venueId === v.id && (!table || c.tableId === table.id) && (c.status || 'new') !== 'closed'),
   /** What is happening at a table: free, new, cooking, served, waiter or bill. */
   info(v, table) {
     const orders = this.orders(v, table), calls = this.calls(v, table), live = orders.filter(Orders.isLive);
@@ -310,8 +330,40 @@ const Tables = {
     return { orders, calls, live, status, total: sum(orders, o => o.total), since: orders.length ? Math.min(...orders.map(o => o.createdAt)) : null,
       oldest: live.reduce((a, b) => a && a.createdAt <= b.createdAt ? a : b, null) }; // the order that has waited longest
   },
-  call(v, table, kind) { if (!this.calls(v, table).some(c => c.kind === kind)) state.calls.push({ id: newId('w'), venueId: v.id, tableId: table.id, kind, at: Date.now() }); },
-  answer(id) { state.calls = state.calls.filter(c => c.id !== id); },
+  call(v, table, kind, items = [], note = '') {
+    const rules = v.qrRules || {}, wait = (kind === 'order' ? rules.orderCooldown ?? 30 : rules.callCooldown ?? 60) * 1000;
+    const previous = state.calls.filter(c => c.venueId === v.id && c.tableId === table.id && c.kind === kind).at(-1);
+    if (previous && Date.now() - previous.at < wait) return Math.ceil((wait - (Date.now() - previous.at)) / 1000);
+    const request = { id: newId('w'), venueId: v.id, tableId: table.id, kind, items, note, at: Date.now(), status: 'new', takenBy: '', takenAt: 0, closedAt: 0 };
+    state.calls.push(request);
+    return 0;
+  },
+  answer(id) { const request = state.calls.find(c => c.id === id); if (request) { request.status = 'closed'; request.closedAt = Date.now(); } },
+  syncRequests() {
+    let changed = false;
+    for (const request of state.calls) {
+      if ((request.status || 'new') === 'closed') continue;
+      const venue = Venues.get(request.venueId), limit = (venue?.qrRules?.autoClose || 30) * MIN;
+      const waiting = Date.now() - request.at;
+      if (request.kind === 'order' && request.status === 'taken' && !request.dueAt) {
+        request.dueAt = (request.takenAt || request.at) + (request.prep || venue?.prep || 20) * MIN; changed = true;
+      }
+      if ((request.status || 'new') === 'new' && !request.remindedAt && waiting >= (venue?.qrRules?.reminder || 2) * MIN) {
+        request.remindedAt = Date.now(); changed = true;
+      }
+      if ((request.status || 'new') === 'new' && !request.escalatedAt && waiting >= (venue?.qrRules?.escalation || 4) * MIN) {
+        request.escalatedAt = Date.now(); changed = true;
+      }
+      if (request.kind === 'order' && request.status === 'taken' && request.dueAt && Date.now() >= request.dueAt) {
+        request.status = 'closed'; request.closedAt = Date.now(); request.completedByTimer = true; changed = true; continue;
+      }
+      if (request.status === 'taken' && request.kind === 'order') continue;
+      if ((request.status || 'new') === 'new' && request.kind === 'order') continue;
+      if (Date.now() - request.at < limit) continue;
+      request.status = 'closed'; request.missed = !request.takenBy; request.closedAt = Date.now(); changed = true;
+    }
+    return changed;
+  },
 
   /** Takes the money for a table, applies chosen rewards, adds loyalty visits and frees the table. */
   settle(v, table, rewardIds = [], by = 'auto') {

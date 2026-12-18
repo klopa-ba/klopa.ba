@@ -21,24 +21,27 @@ Actions.leaveTable = () => { Tables.leave(); Store.save(); render(); UI.toast(t(
 
 /* ---------------- Table strip on the venue and cart pages ---------------- */
 function tableBar(v, table) {
-  const calls = Tables.calls(v, table), asked = kind => calls.some(c => c.kind === kind), info = Tables.info(v, table);
-  const call = (kind, ic) => UI.btn(t(asked(kind) ? 'table.called' : 'table.call.' + kind), 'callTable', { venue: v.id, table: table.id, kind, ic, cls: 'light small', attrs: asked(kind) ? 'disabled' : '' });
-  return `<section class="table-bar"><span class="table-no"><small>${t('table.one')}</small><b>${esc(table.name)}</b></span><div class="grow"><strong>${t('table.youAre')}</strong><p class="sm">${t('table.how')}</p></div><div class="row wrap">${call('waiter', 'bell')}${info.orders.length ? call('bill', 'receipt') : ''}<button class="link" data-act="leaveTable">${t('table.leave')}</button></div></section>`;
+  const calls = Tables.calls(v, table), asked = kind => calls.find(c => c.kind === kind);
+  const blocked = !Venues.isOpen(v) || !v.accepting || v.paused?.includes('dinein');
+  const call = (kind, ic) => UI.btn(t('table.call.' + kind), 'callTable', { venue: v.id, table: table.id, kind, ic, cls: 'light small', attrs: blocked ? 'disabled' : '' });
+  const last = state.calls.filter(c=>c.venueId===v.id && c.tableId===table.id).at(-1);
+  return `<section class="table-bar"><span class="table-no"><small>${t('table.one')}</small><b>${esc(table.name)}</b></span><div class="grow"><strong>${t('table.youAre')}</strong><p class="sm">${last?.rejected ? t('mix.qrRejected') : asked('order') || asked('waiter') || asked('bill') ? t((asked('order') || asked('waiter') || asked('bill')).status === 'taken' ? 'mix.waiterComing' : 'mix.requestSent') : t('table.how')}</p></div><div class="row wrap">${call('waiter', 'bell')}${call('bill', 'receipt')}<button class="link" data-act="leaveTable">${t('table.leave')}</button></div></section>`;
 }
-Actions.callTable = d => { const v = Venues.get(d.venue), table = Tables.get(v, d.table); if (!table) return; Tables.call(v, table, d.kind); Store.save(); render(); UI.toast(t('table.sent.' + d.kind)); };
+Actions.callTable = d => { const v = Venues.get(d.venue), table = Tables.session(v?.id); if (!table || table.id !== d.table || !v.accepting || !Venues.isOpen(v) || v.paused?.includes('dinein')) return; const wait = Tables.call(v, table, d.kind); if (wait) return UI.toast(t('mix.waitSeconds',{n:wait})); Store.save(); render(); UI.toast(t('mix.requestSent')); };
 
 /* ---------------- Ordering at the table: straight from the cart, no checkout page ---------------- */
 function tableSend(v) {
   const blocked = !v.accepting || v.paused?.includes('dinein') ? t('venue.pausedNotice') : !Venues.isOpen(v) ? t('table.closed') : '';
-  return `${blocked ? `<p class="notice red">${blocked}</p>` : ''}${UI.btn(t('table.place'), 'placeTable', { cls: 'block', attrs: blocked ? 'disabled' : '' })}`;
+  return `${blocked ? `<p class="notice red">${blocked}</p>` : ''}${UI.field(t('checkout.note'), 'table-note', '', { attrs: `maxlength="300" placeholder="${esc(t('checkout.notePh'))}"` })}${UI.btn(t('table.place'), 'placeTable', { cls: 'block', attrs: blocked ? 'disabled' : '' })}`;
 }
 Actions.placeTable = () => {
   if (!confirmQuote()) return;
   const v = Cart.venue, table = v && Tables.session(v.id), me = Customers.me();
   if (!table || !Cart.count() || !v.accepting || v.paused?.includes('dinein') || !Venues.isOpen(v)) { render(); return; }
   const x = Cart.totals(); if (x.promoError) { UI.toast(t(x.promoError, { n: km(Promos.find(v, state.cart.code)?.min || 0) })); return; }
-  const o = Orders.add({ venueId: v.id, customerId: me.id || null, source: me.id ? 'app' : 'guest', name: me.name, phone: me.phone, type: 'dinein', tableId: table.id, table: table.name, items: cartItems(), promo: x.promo?.code || null, promoCut: x.promoCut, subtotal: x.subtotal, total: x.total });
-  rememberGuest(o); Cart.clear(); checkout = null; Store.save(); go('customer', 'order', o.id); UI.toast(t('table.ordered'));
+  const wait = Tables.call(v, table, 'order', cartItems(), $('#f-table-note')?.value.trim() || '');
+  if (wait) return UI.toast(t('mix.waitSeconds',{n:wait}));
+  Cart.clear(); checkout = null; Store.save(); go('customer', 'venue', v.id); UI.toast(t('mix.requestSent'));
 };
 
 /** Payment box on the tracking page of an order at the table. */

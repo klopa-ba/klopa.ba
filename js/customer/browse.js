@@ -34,7 +34,12 @@ function findVenues() {
 }
 
 /** Delivery as this customer sees it: their own zone when the home address is known, otherwise unknown. */
-function deliveryFor(v) { const known = Addresses.current(Customers.me(), v.city), zone = known && Venues.delivers(v) ? Venues.zoneAt(v, known.pos) : null; return { zone, out: Boolean(known && !zone && Venues.delivers(v)) }; }
+function deliveryFor(v) {
+  const known = Addresses.current(Customers.me(), v.city);
+  const compatible = known?.pos && Boolean(v.liveDelivery)===GeoDelivery.isPin(known.pos);
+  const zone = compatible && Venues.delivers(v) ? Venues.zoneAt(v, known.pos) : null;
+  return { zone, out: Boolean(compatible && !zone && Venues.delivers(v)) };
+}
 
 function venueCard(v, dishes = []) {
   const fav = Customers.me().favorites.includes(v.id), open = Venues.isOpen(v), fee = Venues.lowestFee(v), ride = deliveryFor(v), b = Browse, mins = Facts.minutes(v), sale = b.promo && Marketing.deals(v)[0], far = (b.dist || b.sort === 'near') && Facts.km(v), paid = kind => Marketing.on(v, kind) || Venues.isFeatured(v) || (kind === 'delivery' ? b.free : b.promo), free = paid('delivery') && Venues.freeFrom(v), deal = paid('deals') && Promos.shown(v, 'delivery')[0], inside = paid('deals') && Promos.shown(v).find(p => p.where === 'venue'); // in lists an offer is shown only when the venue pays for it, or when the customer asked for offers with a filter
@@ -195,7 +200,7 @@ Pages.customer.venue = id => {
       ${sections.map(s => `<section class="menu-section" id="cat-${s.c.id}" data-cat="${s.c.id}"><h2>${esc(L(s.c))}</h2><div class="menu-list">${s.items.map(i => dishCard(v, i)).join('')}</div></section>`).join('')}${table && Loyalty.shows(v, 'dinein') ? stampCard(v) : ''}
       </div>` : ''}
       <div class="grid-2"><section class="panel" id="profile-hours" tabindex="-1"><h2 style="margin-bottom:12px">${t('venue.hours')}</h2><ul class="hours-list">${[1, 2, 3, 4, 5, 6, 0].map(d => `<li class="${d === today ? 'today' : ''}"><span>${dayName(d)}</span><span class="num">${v.hours[d] ? `${v.hours[d].open}–${v.hours[d].close}` : t('venue.closed')}</span></li>`).join('')}</ul></section>
-        ${!readOnly && Venues.delivers(v) ? `<section class="panel"><h2 style="margin-bottom:12px">${t('venue.zones')}</h2>${Venues.delivers(v) ? `<div class="map-box">${CityMap.svg(v.city, { venue: v, pin: Addresses.current(Customers.me(), v.city)?.pos || null, bad: ride.out, label: t('map.zonesOf', { n: v.name }) })}</div>${zoneTable(v, zones, ride.zone)}` : `<p class="muted sm">${t('venue.pickupOnly')}</p>`}</section>` : ''}</div>
+        ${!readOnly && Venues.delivers(v) ? `<section class="panel"><h2 style="margin-bottom:12px">${t('venue.zones')}</h2>${v.liveDelivery ? UI.btn(t('geo.view'),'geoView',{id:v.id,cls:'light',ic:'map'}) : `<div class="map-box">${CityMap.svg(v.city, { venue: v, pin: Addresses.current(Customers.me(), v.city)?.pos || null, bad: ride.out, label: t('map.zonesOf', { n: v.name }) })}</div>`}${zoneTable(v, zones, ride.zone)}</section>` : ''}</div>
       <section class="panel" id="profile-reviews" tabindex="-1"><div class="panel-head"><h2>${t('venue.reviews')}</h2><span>${UI.stars(Venues.rating(v))}</span></div>${googleOn(v) ? `<p style="margin-bottom:10px"><a class="link" href="#customer/rate/${v.id}">${t('rate.link')}</a></p>` : ''}${reviews.slice(0, 6).map(r => `<div class="review"><div class="row between"><strong>${esc(shortName(r.name))}</strong><small>${fmtDay(r.at)}</small></div>${UI.starRow(r.stars)}<p>${esc(r.text)}</p>${r.reply ? `<p class="reply"><strong>${esc(v.name)}:</strong> ${esc(r.reply)}</p>` : ''}</div>`).join('') || `<p class="muted sm">${t('venue.noReviews')}</p>`}</section>
     </div>${readOnly ? '' : `<aside class="venue-side"><div>${inCart ? cartReceipt() + `<a class="btn block" style="margin-top:14px" href="#customer/cart">${t('cart.open')}</a>` : `<div class="empty">${art('wrap')}${takesOrders(v) ? `<h3>${t('cart.emptyTitle')}</h3><p class="sm">${t('cart.emptyHere')}</p>` : `<p class="sm">${t('book.menuOnly')}</p>`}</div>`}</div></aside>`}</div></div>
     ${inCart ? `<a class="btn cart-bar" href="#customer/cart"><span>${t('nav.cart')} (${Cart.count()})</span><span class="num">${km(Cart.totals().subtotal)}</span></a>` : ''}`;
@@ -214,7 +219,7 @@ Mounted['customer/venue'] = () => {
   $$('.menu-section').forEach(s => Mounted.spy.observe(s));
 };
 /** Price, minimum and time of each zone; the customer's own zone is marked. */
-const zoneTable = (v, zones, mine) => `<table class="zone-table"><thead><tr><th>${t('zone.one')}</th><th class="right">${t('zone.fee')}</th><th class="right">${t('zone.min')}</th><th class="right">${t('zone.time')}</th></tr></thead><tbody>${zones.map(z => `<tr class="${mine?.n === z.n ? 'mine' : ''}"><td><i class="zone-key z${z.n}">${z.n}</i>${mine?.n === z.n ? t('zone.you') : ''}</td><td class="right num">${km(z.fee)}${z.free ? `<small>${t('free.short', { n: km(z.free) })}</small>` : ''}</td><td class="right num">${km(z.min)}</td><td class="right num">~${v.prep + z.mins} min</td></tr>`).join('')}</tbody></table>`;
+const zoneTable = (v, zones, mine) => `<table class="zone-table"><thead><tr><th>${t('zone.one')}</th><th class="right">${t('zone.fee')}</th><th class="right">${t('zone.min')}</th><th class="right">${t('zone.time')}</th></tr></thead><tbody>${zones.map(z => `<tr class="${mine?.n === z.n ? 'mine' : ''}"><td><i class="zone-key z${z.n}"${v.liveDelivery ? ` style="background:${GeoDelivery.colors[z.n]};color:white"` : ''}>${z.n}</i>${mine?.n === z.n ? t('zone.you') : ''}</td><td class="right num">${km(z.fee)}${z.free ? `<small>${t('free.short', { n: km(z.free) })}</small>` : ''}</td><td class="right num">${km(z.min)}</td><td class="right num">~${v.prep + z.mins} min</td></tr>`).join('')}</tbody></table>`;
 Inputs.venueSearch = el => { venueQuery = el.value; render(); };
 Actions.venueSearchClear = () => { venueQuery = ''; render(); };
 Actions.toCategory = d => $('#cat-' + CSS.escape(d.id))?.scrollIntoView({ behavior: 'smooth' });

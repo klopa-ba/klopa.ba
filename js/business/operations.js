@@ -15,7 +15,7 @@ function shopPageVisible(v,page) {
 function shopShortcuts(v) {
   const calls = Tables.calls(v);
   return `<div class="row wrap mix-links">${staffViews.filter(k=>hasScreen(v,k)).map(k=>`<a class="btn light small" href="#business/${k}">${t('mix.'+k)}</a>`).join('')}
-    ${calls.length ? `<a class="btn small" href="#business/tables">${t('mix.calls')} (${calls.length})</a>` : ''}
+    ${calls.length ? `<a class="btn small" href="#business/orders">${t('mix.calls')} (${calls.length})</a>` : ''}
     ${v.booking.on ? `<a class="btn light small" href="#business/reservations">${t('biz.reservations')} (${Bookings.waiting(v).length})</a>` : ''}</div>`;
 }
 function cashButton(o) {
@@ -57,13 +57,13 @@ function staffQueue(key) {
   const v = myVenue();
   if (!hasScreen(v,key)) return UI.empty(t('mix.noSetup'),t('mix.solo'),`<a class="btn" href="#business/services">${t('mix.setup')}</a>`);
   const title = workTitle(t('mix.'+key),esc(v.name),`<a class="btn light" href="#business/orders">${t('biz.orders')}</a>`);
-  if (key==='waiter') return title + tablesLive(v);
+  if (key==='waiter') return title + tableRequestPanel(v);
   const kitchen = key==='kitchen';
   const orders = myOrders().filter(o => kitchen ? ['accepted','preparing'].includes(o.status) : o.type==='delivery' && (['ready','delivering'].includes(o.status) || cashDue(o)));
   return title + (orders.length ? `<div class="mix-grid">${orders.map(o=>`<article class="panel stack">
     <div class="row between"><h2>${o.id}</h2>${timer(o)}</div>${UI.channel(o,'wide')}
     ${kitchen ? `<ul>${o.items.map(i=>`<li><b>${i.qty} × ${esc(L(i))}</b>${itemExtras(i)}</li>`).join('')}</ul>${orderNote(o)}` :
-      `<h3>${esc(o.address || '')}</h3><p>${esc(o.addressNote || '')}</p><a href="tel:${digitsOf(o.phone)}">${esc(o.phone)}</a><strong>${km(o.total)}</strong>${dispatchButtons(o)}`}
+      `<h3>${esc(o.address || '')}</h3><p>${esc(o.addressNote || '')}</p>${o.address ? `<a target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&amp;destination=${encodeURIComponent(o.address + ', ' + Venues.cityName(Venues.get(o.venueId)) + ', Bosnia and Herzegovina')}">${t('mix.googleDirections')} ↗</a>` : ''}<a href="tel:${digitsOf(o.phone)}">${esc(o.phone)}</a><strong>${km(o.total)}</strong>${dispatchButtons(o)}`}
     ${cashButton(o)}${o.failed || cashDue(o) ? '' : UI.btn(t({accepted:'board.start',preparing:'board.ready',ready:'board.out',delivering:'board.delivered'}[o.status]),'staffAdvance',{id:o.id,status:o.status,cls:'green'})}
   </article>`).join('')}</div>` : UI.empty(t('mix.empty'),esc(v.name)));
 }

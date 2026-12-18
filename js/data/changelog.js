@@ -6,6 +6,93 @@
    area: customer | business | admin | demo      kind: new | change | fix | remove
    link (optional): the page that shows the change, for example '#admin/marketing/positions' */
 const CHANGELOG = [
+  { date: '2026-12-18', title: 'Pregled karte i pokretanje demoa', titleEn: 'Street overview and demo launcher',
+    items: [['business','fix','Demo otvoren s diska prikazuje pregled ulica. Pokrenite Start Klopa.cmd za crtanje zona.','The demo shows a street overview when opened from disk. Start Klopa.cmd opens the drawing editor.','#business/delivery']] },
+  { date: '2026-12-18', title: 'Ulična karta u postavkama dostave', titleEn: 'Street map in delivery settings',
+    items: [['business','fix','Stvarna ulična karta sada je glavni uređivač zona i otvara se u gradu objekta.','The real street map is now the main zone editor and opens in the shop’s city.','#business/delivery']] },
+  { date: '2026-12-18', title: 'Zone dostave na uličnoj karti', titleEn: 'Delivery zones on a street map',
+    items: [
+      ['business','new','Označite objekat, nacrtajte granice i provjerite cijene na uličnoj karti prije objave.','Pin the shop, draw boundaries and test pricing on a street map before publishing.','#business/delivery'],
+      ['customer','new','Objavljene granice određuju dostupnost dostave, naknadu i minimalnu narudžbu.','Published boundaries determine delivery availability, fees and the minimum order.']
+    ] },
+  { date: '2026-12-18', title: 'Prevlačenje stolova', titleEn: 'Drag tables on the floor plan',
+    items: [['business','new','Prevucite sto mišem ili dodirom na prazno mjesto. Gosti vide sačuvani raspored.','Drag a table to an empty spot with a mouse or touch. Guests see the saved arrangement.','#business/reservations']] },
+  { date: '2026-12-18', title: 'Uređivanje plana stolova', titleEn: 'Edit tables directly on the floor plan',
+    items: [
+      ['business','new','Dodajte sto na prazno mjesto ili premjestite postojeći sto unutar prostora ili na drugi sprat.','Add tables to empty spaces or move existing tables within or between areas.','#business/reservations'],
+      ['customer','change','Raspored prikazuje stvarne pozicije stolova i dostupnost za izabrani termin.','The plan shows the saved table positions and availability for the selected time.']
+    ] },
+  { date: '2026-12-18', title: 'Mreža stolova i vremenska linija', titleEn: 'Floor grids and reservation timeline',
+    items: [
+      ['business','new','Prostor ima podesiv broj redova i kolona. Stolovi imaju položaj i oblik.','Areas have adjustable rows and columns. Tables have positions and shapes.','#business/reservations'],
+      ['business','new','Vremenska linija prikazuje rezervacije po stolu i satu.','The timeline shows reservations by table and hour.','#business/reservations'],
+      ['customer','new','Gost može navesti željeni prostor uz izbor konkretnog stola.','Guests can request an area or choose a specific table.']
+    ] },
+  { date: '2026-12-18', title: 'Vizuelni raspored rezervacija', titleEn: 'Reservation floor layout',
+    items: [
+      ['business','new','Dodajte spratove i prostore te uredite stolove kroz kartice rasporeda.','Add floors and areas and edit tables using layout cards.','#business/reservations'],
+      ['customer','new','Gost vidi stolove po prostorima i bira slobodne stolove za termin.','Guests see tables by area and select available tables for their time.'],
+      ['business','change','Objekat može promijeniti traženi sto prije potvrde rezervacije.','The venue can change the requested table before confirming.','#business/reservations']
+    ] },
+  { date: '2026-12-18', title: 'Automatski završetak za stolom', titleEn: 'Table order automatic completion fix',
+    items: [['business','fix','Narudžbe za stolom prelaze u završene kad istekne izabrano vrijeme pripreme.','Table orders move to Completed when the selected preparation time expires.','#business/orders']] },
+  { date: '2026-12-18', title: 'Dva brojača na kartici', titleEn: 'Two timers on each card',
+    items: [['business','change','Ukupno čekanje je uz broj narudžbe, a preostalo vrijeme je desno.','Elapsed time sits beside the order number and the completion countdown appears on the right.','#business/orders']] },
+  { date: '2026-12-18', title: 'Vrijeme na karticama', titleEn: 'Timing on order cards',
+    items: [['business','change','Narudžbe u toku prikazuju ukupno čekanje, trajanje pripreme, preostalo vrijeme i planirani završetak.','In-progress cards show total waiting time, preparation duration, remaining time and planned completion.','#business/orders']] },
+  { date: '2026-12-18', title: 'Jači okvir i vrijeme završetka', titleEn: 'Stronger alerts and completion time',
+    items: [['business','fix','Crveni okvir od 5 px mijenja boju, a preuzeti zahtjev prikazuje planirani završetak i preostalo vrijeme.','The 5 px warning changes color, and accepted table requests show their planned finish and remaining time.','#business/orders']] },
+  { date: '2026-12-18', title: 'Podsjetnici za stolove', titleEn: 'Table order reminders',
+    items: [
+      ['business','fix','Nove narudžbe za stolom dobijaju žuti okvir, zatim crveni pulsirajući okvir prema rokovima.','New table orders turn yellow, then pulse red at the configured thresholds.','#business/orders'],
+      ['business','new','Zvuk se ponavlja dok zahtjev čeka preuzimanje. Narudžbe za stolom ostaju otvorene do odgovora.','Sound repeats while requests await action. Table orders stay open until staff respond.','#business/orders']
+    ] },
+  { date: '2026-12-18', title: 'Uređivanje završenih stolova', titleEn: 'Edit completed table orders',
+    items: [
+      ['business','change','Poslužene narudžbe ne prikazuju čekanje naplate ni dodatnu potvrdu.','Served table orders no longer show a payment wait or require another confirmation.','#business/orders'],
+      ['business','change','Završene narudžbe imaju Uredi za promjenu ishoda uz razlog.','Completed orders have Edit to change the outcome with a reason.','#business/orders']
+    ] },
+  { date: '2026-12-18', title: 'Potvrda završenih zahtjeva', titleEn: 'Confirm completed requests',
+    items: [
+      ['business','new','Automatski završena QR narudžba može se potvrditi ili ispraviti uz obavezan razlog.','An automatically completed QR order can be confirmed or corrected with a required reason.','#business/orders'],
+      ['business','change','Završeni sto više ne nudi novi unos ni otvaranje menija kao gost.','A completed table no longer offers a new order or open menu as guest.','#business/orders'],
+      ['business','change','Vrijeme za preuzimanje i dostavu sada uključuje 5 i 90 minuta.','Pickup and delivery time choices now include 5 and 90 minutes.','#business/orders']
+    ] },
+  { date: '2026-12-18', title: 'Zahtjevi za stolove u Narudžbama', titleEn: 'Table requests in Live orders',
+    items: [
+      ['business','change','Narudžbe sa QR stola su kartice u postojećim kolonama Narudžbi i koriste filter Stolovi.','QR table orders appear in the existing Live orders columns and table filter.','#business/orders'],
+      ['business','new','Konobar prihvata zahtjev uz vrijeme pripreme ili ga odbija uz razlog.','A waiter accepts with a preparation time or refuses with a reason.','#business/orders'],
+      ['business','new','Prihvaćen zahtjev se završava po vremenu, a svježe završena kartica treperi radi provjere.','An accepted request completes on time, and the recently completed card blinks for follow-up.','#business/orders'],
+      ['customer','change','Gost vidi ako je zahtjev odbijen.','Guests see when a request is declined.','#customer/venue/demo-tables']
+    ] },
+  { date: '2026-12-18', title: 'QR zahtjevi za stolom', titleEn: 'QR table requests',
+    items: [
+      ['customer','change','Skenirani sto šalje zahtjev za narudžbu, poziv ili račun bez kuhinjskog i naplatnog toka.','A scanned table sends an order, waiter or bill request without kitchen or payment steps.','#customer/venue/demo-tables'],
+      ['customer','new','Uz narudžbu za sto pošaljite napomenu konobaru.','Add a note for the waiter to a table order.','#customer/venue/demo-tables'],
+      ['business','new','Preuzmite i zatvorite zahtjeve sa stolova u meniju Narudžbe.','Take and close table requests in Orders.','#business/orders'],
+      ['business','change','QR objekti vide samo zahtjeve za stolove umjesto toka narudžbi i blagajne.','QR only shops see table requests instead of order and cash workflows.','#business/orders'],
+      ['business','new','Podesite trajanje QR sesije, pauze, podsjetnike i automatsko zatvaranje.','Configure QR session length, cooldowns, reminders and automatic closure.','#business/tables']
+    ] },
+  { date: '2026-12-18', title: 'Ispravka završene narudžbe', titleEn: 'Correct a completed order',
+    items: [
+      ['business','change','Svaka završena online narudžba ima ispravku ishoda s vrstom problema i obaveznim opisom.','Every completed online order has an outcome correction with an issue type and required explanation.','#business/orders'],
+      ['business','new','Historija čuva ispravke i razloge radi praćenja problema.','Order history keeps corrections and reasons for follow-up.','#business/history']
+    ] },
+  { date: '2026-12-18', title: 'Ishod dostave i stvarne ulice', titleEn: 'Delivery outcome and real streets',
+    items: [
+      ['business','change','Ispravite automatski završenu narudžbu i upišite razlog ako je još u toku ili nije preuzeta.','Correct an automatically completed order with a reason if it is still in progress or was not received.','#business/orders'],
+      ['business','new','Otvorite adresu dostave direktno u Google Maps.','Open the delivery address directly in Google Maps.','#business/orders'],
+      ['business','new','U zonama pregledajte ulice na OpenStreetMap karti za gradove u demu.','See real city streets from OpenStreetMap beside the zone editor.','#business/delivery']
+    ] },
+  { date: '2026-12-18', title: 'Pregled vremena narudžbe', titleEn: 'Order timing overview',
+    items: [
+      ['business','change','Detalji narudžbe prikazuju prijem, prihvatanje, planirani završetak i preostalo vrijeme.','Order details show placed, accepted, planned fulfillment and remaining time.','#business/orders']
+    ] },
+  { date: '2026-12-18', title: 'Vremenski završetak online narudžbi', titleEn: 'Timed completion for online orders',
+    items: [
+      ['business','new','Jednostavni tok može automatski završiti dostavu ili preuzimanje nakon izabranog vremena.','Simple workflow can complete delivery or pickup after the selected time.','#business/orders'],
+      ['business','change','Nakon automatskog završetka ispravite ishod ako je narudžba još u toku ili kupac nije preuzeo.','Correct an automatically completed order if it is still in progress or the customer did not receive it.','#business/orders']
+    ] },
   { date: '2026-12-17', title: 'Zahtjevi za veće grupe', titleEn: 'Requests for larger parties',
     items: [
       ['customer','new','Pošaljite zahtjev za grupu kojoj treba više stolova.','Request a reservation for a party that needs multiple tables.','#customer/venue/demo-profile'],

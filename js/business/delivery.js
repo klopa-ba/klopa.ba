@@ -1,51 +1,90 @@
 'use strict';
 /* Business: delivery zones on the city map. Zones are only numbers: 1, 2 and 3. */
 
-const ZoneEdit = { brush: '1', undo: [], test: null, venueId: null };
-const ZONE_TOOLS = ['1', '2', '3', '0', 'move', 'test'];
-/** Remembers the state before a change, for the Undo button. */
-const zoneStep = v => { ZoneEdit.undo.push({ area: v.area, pos: v.pos }); if (ZoneEdit.undo.length > 30) ZoneEdit.undo.shift(); };
-const zoneSize = (v, n) => v.area.split(String(n)).length - 1;
-/** Radius of a circle as large as zones 1 to n together: the starting value of "fill by distance". */
-const zoneReach = (v, n) => Math.sqrt(ZONES.filter(z => z <= n).reduce((s, z) => s + zoneSize(v, z), 0) * CityMap.cellArea / Math.PI);
+function geoZoneEditorMarkup(v) {
+  const control = (key,label,cls='light') => `<button type="button" class="btn small ${cls}" data-geo-command="${key}" disabled>${t(label)}</button>`;
+  return `<section id="geo-zone-editor" class="panel stack">
+    <div><h2>${t('geo.title')} · ${esc(Venues.cityName(v))}</h2><p>${esc(v.address)} · <a class="link" target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/search?query=${encodeURIComponent(v.address + ', ' + Venues.cityName(v) + ', Bosnia and Herzegovina')}">${t('mix.findStreet')} ↗</a></p></div>
+    <p class="sm muted">${t(v.liveDelivery?'geo.active':'geo.intro')}</p>
+    ${UI.select(t('geo.zone'),'geo-zone',ZONES.map(n=>[n,t('zone.n',{n})]),1)}
+    <div class="row wrap">${control('shop','geo.shop')}${control('draw','geo.draw')}${control('undo','zone.undo')}${control('finish','geo.finish')}${control('remove','geo.remove')}${control('test','geo.test')}</div>
+    ${StreetMap.markup()}
+    <div class="row between wrap"><small>${t('geo.priority')}</small>${control('publish','geo.publish','green')}</div>
+  </section>`;
+}
+
+Mounted['business/delivery'] = () => {
+  const editor=$('#geo-zone-editor');
+  if (!editor) return;
+  const v=myVenue(), original=JSON.stringify(v.liveDelivery || null);
+  const draft=JSON.parse(original) || {shop:null,zones:{}};
+  StreetMap.mount(v,(L,map)=>{
+    const status=$('#street-map-status',editor);
+    const paint=StreetMap.layers(L,map), sketch=L.layerGroup().addTo(map);
+    const selected=()=>Number($('#f-geo-zone',editor).value);
+    let mode='', points=[], testPin=null;
+    const update = message => {
+      paint(draft,testPin); sketch.clearLayers();
+      if (points.length) {
+        const path=points.map(p=>p.slice(0,2)), color=GeoDelivery.colors[selected()];
+        L.polyline(path,{color,dashArray:'6 5',interactive:false}).addTo(sketch);
+        path.forEach(p=>L.circleMarker(p,{radius:4,color,interactive:false}).addTo(sketch));
+      }
+      $$('[data-geo-command]',editor).forEach(button=>{
+        const command=button.dataset.geoCommand;
+        button.disabled=(command==='undo' && !points.length) || (command==='finish' && points.length<3) || (command==='remove' && !draft.zones[selected()]) || (command==='publish' && (!draft.shop || mode==='draw'));
+        if (['shop','draw','test'].includes(command)) button.setAttribute('aria-pressed',String(mode===command));
+      });
+      if (message) status.textContent=message;
+    };
+    const question = key => update(t(key));
+    map.on('click',({latlng})=>{
+      const p=[latlng.lat,latlng.lng,'geo'];
+      if (mode==='shop') { editor.dataset.dirty=''; draft.shop=p; mode=''; question('geo.shopSet'); }
+      if (mode==='draw') {
+        if (points.length>=100) return question('geo.maxPoints');
+        editor.dataset.dirty=''; points.push(p); question('geo.drawHint');
+      }
+      if (mode==='test') {
+        testPin=p;
+        Store.pull();
+        const zone=Venues.zoneAt({...myVenue(),liveDelivery:draft},p);
+        update(zone ? `${t('zone.n',{n:zone.n})} · ${t('geo.fee')} ${km(zone.fee)} · ${t('venue.min',{n:km(zone.min)})}` : t('zone.notHere'));
+      }
+    });
+    $('#f-geo-zone',editor).addEventListener('change',()=>{ points=[]; mode=''; question('geo.ready'); });
+    editor.addEventListener('click',event=>{
+      const command=event.target.closest('[data-geo-command]')?.dataset.geoCommand;
+      if (!command) return;
+      if (['shop','draw','test'].includes(command)) { mode=command; points=[]; question('geo.'+command+'Hint'); }
+      if (command==='undo') { points.pop(); question('geo.drawHint'); }
+      if (command==='finish') {
+        if (!GeoDelivery.valid(points)) return question('geo.invalid');
+        draft.zones[selected()]=points; points=[]; mode=''; question('geo.staged');
+      }
+      if (command==='remove') { editor.dataset.dirty=''; delete draft.zones[selected()]; points=[]; mode=''; question('geo.staged'); }
+      if (command==='publish') {
+        Store.pull();
+        const current=myVenue();
+        if (current.id!==v.id || current.city!==v.city || JSON.stringify(current.liveDelivery || null)!==original) return question('geo.changed');
+        if (!draft.shop || mode==='draw') return;
+        if (Object.values(draft.zones).flat().some(p=>GeoDelivery.distance(draft.shop,p)>state.settings.radius)) {
+          return update(t('zone.tooFar',{n:state.settings.radius}));
+        }
+        current.liveDelivery=draft;
+        Store.save(); render(); UI.toast(t('common.saved'));
+      }
+    });
+    StreetMap.fit(map,draft);
+    question('geo.ready');
+  });
+};
 
 Pages.business.delivery = () => {
-  const v = myVenue(), e = ZoneEdit; if (e.venueId !== v.id) Object.assign(e, { venueId: v.id, undo: [], test: null });
-  const testing = e.brush === 'test', x = e.test ? Cart.price(v, 'delivery', [], e.test) : null, attrs = testing ? pinAttrs('zoneTest', e.test) : e.brush === 'move' ? pinAttrs('venueMove', v.pos) : `data-paint="${e.brush}"`;
-  const tool = k => `<button class="zone-tool ${e.brush === k ? 'active' : ''}" aria-pressed="${e.brush === k}" data-act="zoneBrush" data-value="${k}">${'123'.includes(k) ? `<i class="zone-key z${k}">${k}</i>` : icon({ 0: 'trash', move: 'store', test: 'pin' }[k])}${t('zone.tool' + ('123'.includes(k) ? '' : '.' + k), { n: k })}</button>`;
-  return workTitle(t('biz.delivery'), t('zone.sub'), moduleSwitch(v, 'delivery')) + (v.delivery && !Venues.delivers(v) ? `<p class="notice red" style="margin-bottom:16px">${t('zone.noneDrawn')}</p>` : '') +
-    `<div class="grid-2 wide-left"><section class="panel stack"><div class="zone-tools" role="group" aria-label="${t('zone.tools')}">${ZONE_TOOLS.map(tool).join('')}</div>
-      <p class="sm muted">${t('zone.help.' + ('123'.includes(e.brush) ? 'paint' : e.brush), { n: e.brush, km: state.settings.radius })}</p>
-      <div class="map-box">${CityMap.svg(v.city, { venue: v, pin: testing ? e.test : null, bad: x?.outside, attrs, label: t('zone.mapLabel'), id: 'zone-map' })}</div>${testing && e.test ? rideFacts(v, x, true) : ''}
-      <div class="row between wrap"><span class="sm muted">${t('zone.autosave')}</span>${UI.btn(t('zone.undo'), 'zoneUndo', { cls: 'light small', attrs: e.undo.length ? '' : 'disabled' })}</div></section>
-    <div class="stack"><form class="panel stack" data-form="zoneRings"><div><h2>${t('zone.rings')}</h2><p class="sm muted">${t('zone.ringsSub')}</p></div><div class="field-row ring-row">${ZONES.map(n => UI.field(`${t('zone.n', { n })} (km)`, 'r' + n, zoneSize(v, n) ? num(zoneReach(v, n), 1) : '', { attrs: 'inputmode="decimal" placeholder="–"' })).join('')}</div>${UI.error()}<div>${UI.submit(t('zone.ringsBtn'), 'light')}</div></form>
-      <form class="panel stack" data-form="zonePrices" novalidate><div><h2>${t('zone.prices')}</h2><p class="sm muted">${t('zone.pricesSub')}</p></div>${v.zones.map(z => `<fieldset class="zone-price"><legend><i class="zone-key z${z.n}">${z.n}</i>${t('zone.n', { n: z.n })} <small>${zoneSize(v, z.n) ? `${num(zoneSize(v, z.n) * CityMap.cellArea, 1)} km²` : t('zone.notDrawn')}</small></legend>${UI.money(t('zone.fee'), 'fee' + z.n, z.fee)}${UI.money(t('zone.min'), 'min' + z.n, z.min)}${UI.field(t('set.zoneMins'), 'mins' + z.n, z.mins, { type: 'number', attrs: 'min="0" max="120"' })}${UI.money(t('zone.free'), 'free' + z.n, z.free ?? '', { attrs: `placeholder="${t('zone.never')}"` })}</fieldset>`).join('')}${UI.error()}<div>${UI.submit(t('common.save'))}</div></form></div></div>`;
-};
-Actions.zoneBrush = d => { ZoneEdit.brush = d.value; render(); };
-Actions.zoneUndo = () => { const last = ZoneEdit.undo.pop(); if (!last) return; Object.assign(myVenue(), last); Store.save(); render(); };
-MapPins.zoneTest = p => { ZoneEdit.test = p; render(); };
-MapPins.venueMove = p => { const v = myVenue(); zoneStep(v); v.pos = p; Store.save(); render(); };
-
-/* Painting: drag over the map. The zones are redrawn at once and saved when the finger or mouse lifts. */
-let painting = false, lastPoint = null;
-function paintAt(e) {
-  const el = $('#zone-map'), v = myVenue(); if (!el) return;
-  const to = CityMap.point(el, e), from = lastPoint || to, digit = el.dataset.paint, steps = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / 8) || 1, area = [...v.area]; lastPoint = to;
-  for (let s = 0; s <= steps; s++) { // a fast stroke leaves no gaps
-    const i = CityMap.cellAt([from[0] + (to[0] - from[0]) * s / steps, from[1] + (to[1] - from[1]) * s / steps]);
-    if (digit === '0' || CityMap.distance(v.pos, CityMap.center(i)) <= state.settings.radius) area[i] = digit;
-    else if (!paintAt.told) { paintAt.told = true; UI.toast(t('zone.tooFar', { n: state.settings.radius })); }
-  }
-  const next = area.join(''); if (next !== v.area) { v.area = next; $('.zone-layer', el).innerHTML = CityMap.zoneLayer(next, v.pos); }
-}
-document.addEventListener('pointerdown', e => { if (!e.target.closest?.('svg[data-paint]') || e.button) return; e.preventDefault(); Store.pull(); zoneStep(myVenue()); painting = true; lastPoint = null; paintAt.told = false; paintAt(e); });
-document.addEventListener('pointermove', e => { if (painting) paintAt(e); });
-for (const name of ['pointerup', 'pointercancel']) document.addEventListener(name, () => { if (!painting) return; painting = false; if (ZoneEdit.undo.at(-1)?.area === myVenue().area) ZoneEdit.undo.pop(); Store.save(); render(); });
-
-Forms.zoneRings = (d, form) => {
-  const v = myVenue(), radii = ZONES.map(n => d['r' + n].trim() ? parseMoney(d['r' + n]) : 0), used = radii.filter(Boolean), max = state.settings.radius;
-  if (!used.length || radii.some(r => !(r >= 0 && r <= max)) || used.some((r, i) => i && r <= used[i - 1])) return formError(form, t('error.rings', { n: max }));
-  zoneStep(v); v.area = CityMap.rings(v.pos, radii); Store.save(); render(); UI.toast(t('zone.ringsDone'));
+  const v=myVenue();
+  return workTitle(t('biz.delivery'), '', moduleSwitch(v,'delivery')) +
+    `<div class="grid-2 wide-left">${geoZoneEditorMarkup(v)}
+    <form class="panel stack" data-form="zonePrices" novalidate><div><h2>${t('zone.prices')}</h2><p class="sm muted">${t('zone.pricesSub')}</p></div>${v.zones.map(z => `<fieldset class="zone-price"><legend><i class="zone-key z${z.n}">${z.n}</i>${t('zone.n', { n: z.n })} <small>${v.liveDelivery?.zones[z.n] ? t("geo.published") : t("zone.notDrawn")}</small></legend>${UI.money(t('zone.fee'), 'fee' + z.n, z.fee)}${UI.money(t('zone.min'), 'min' + z.n, z.min)}${UI.field(t('set.zoneMins'), 'mins' + z.n, z.mins, { type: 'number', attrs: 'min="0" max="120"' })}${UI.money(t('zone.free'), 'free' + z.n, z.free ?? '', { attrs: `placeholder="${t('zone.never')}"` })}</fieldset>`).join('')}${UI.error()}<div>${UI.submit(t('common.save'))}</div></form></div>`;
 };
 Forms.zonePrices = (d, form) => {
   const v = myVenue(), zones = ZONES.map(n => ({ n, fee: parseMoney(d['fee' + n]), min: parseMoney(d['min' + n]), mins: Number(d['mins' + n]), free: d['free' + n].trim() ? parseMoney(d['free' + n]) : null }));

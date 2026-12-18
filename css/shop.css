@@ -209,3 +209,6 @@ td:first-child > .link { white-space: nowrap; }
   body.printing .print-receipt { display: block; width: 320px; font-size: 12px; }
   .print-receipt p { margin: 8px 20px; }
 }
+.live-street-map { height: clamp(290px, 52vh, 560px); width: 100%; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); isolation: isolate; }
+.street-overview { display: block; width: 100%; height: 100%; border: 0; border-radius: inherit; }
+#geo-zone-editor [aria-pressed="true"] { background: var(--ink); color: white; }

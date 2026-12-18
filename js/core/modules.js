@@ -128,7 +128,7 @@ const Bookings = {
   pickTable(v, b, list) { return this.tables(v, b, list).filter(x => x.seats >= b.guests).sort((x, y) => x.seats - y.seats)[0]?.id || null; },
   add(v, data, staff = false) {
     const ids = data.tableIds?.length ? data.tableIds : this.suggestedTables(v,data);
-    const now = Date.now(), ok = staff || (v.booking.auto && ids.length === 1), b = { id: newId('r'), venueId: v.id, customerId: null, note: '', ...data, source: staff ? 'staff' : 'app', status: ok ? 'confirmed' : 'pending', createdAt: now, answeredAt: ok ? now : 0 };
+    const now = Date.now(), ok = staff || (v.booking.auto && ids.length === 1 && !data.requestedTable), b = { id: newId('r'), venueId: v.id, customerId: null, note: '', ...data, source: staff ? 'staff' : 'app', status: ok ? 'confirmed' : 'pending', createdAt: now, answeredAt: ok ? now : 0 };
     this.assign(b, ids); state.bookings.push(b); this.tell(b); return b;
   },
   set(b, status, extra = {}) { Object.assign(b, { status, answeredAt: Date.now() }, extra); this.tell(b); },

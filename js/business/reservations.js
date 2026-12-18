@@ -10,7 +10,7 @@ function bookingRow(v, b) {
   const pick = `<div class="stack tight"><strong>${seating || t('mix.bookingUnassigned')}</strong>
     ${canAssign ? act(seating?'mix.bookingChangeTable':'mix.bookingAssign','bookingAssign','light') : ''}</div>`;
   const actions = s === 'pending' ? act('book.confirm', 'bookingYes', 'green') + act('book.decline', 'bookingNo', 'light') : s === 'confirmed' ? (b.at - now < 60 * MIN ? act('book.arrived', 'bookingHere', 'green') : '') + (b.at < now ? act('book.noshow', 'bookingMissed', 'light') : act('book.cancel', 'bookingNo', 'light')) : s === 'done' ? act('book.arrived', 'bookingHere', 'light') + act('book.noshow', 'bookingMissed', 'light') : '';
-  return `<div class="book-row"><b class="book-time num">${fmtTime(b.at)}</b><div class="grow"><strong>${esc(b.name)}</strong> <span class="book-size">${icon('users')}${plural(b.guests, 'guests')}</span>${s === 'pending' && Bookings.tableIds(b).length > 1 ? ` ${UI.pill(t('mix.groupBookingPending'),'amber')}` : ''}${missed ? ` ${UI.pill(t('book.missed', { n: missed }), 'red')}` : ''}${b.guestBooking ? UI.pill(t('mix.bookingGuest'),'blue') : ''}${b.source === 'staff' ? ` ${UI.pill(t('order.byStaff'), 'blue')}` : ''}<small>${esc(b.phone)}${b.note ? ` <span class="mod say">„${esc(b.note)}“</span>` : ''}${b.reason ? ` ${t('book.reason.' + b.reason)}` : ''}${b.told?.length ? ` ${t('book.told', { n: b.told.map(k => t('book.by.' + k)).join(', ') })}` : ''}</small></div>${pick}${bookingPill(b)}<div class="row wrap">${actions}</div></div>`;
+  return `<div class="book-row"><b class="book-time num">${fmtTime(b.at)}<small>${fmtTime(b.at+v.booking.hold*MIN)}</small></b><div class="grow"><strong>${esc(b.name)}</strong> <span class="book-size">${icon('users')}${plural(b.guests, 'guests')}</span>${s === 'pending' && Bookings.tableIds(b).length > 1 ? ` ${UI.pill(t('mix.groupBookingPending'),'amber')}` : ''}${missed ? ` ${UI.pill(t('book.missed', { n: missed }), 'red')}` : ''}${b.guestBooking ? UI.pill(t('mix.bookingGuest'),'blue') : ''}${b.source === 'staff' ? ` ${UI.pill(t('order.byStaff'), 'blue')}` : ''}<small>${esc(b.phone)}${b.areaPreference ? ` · ${esc(b.areaPreference)}` : ''}${b.note ? ` <span class="mod say">„${esc(b.note)}“</span>` : ''}${b.reason ? ` ${t('book.reason.' + b.reason)}` : ''}${b.told?.length ? ` ${t('book.told', { n: b.told.map(k => t('book.by.' + k)).join(', ') })}` : ''}</small></div>${pick}${bookingPill(b)}<div class="row wrap">${actions}</div></div>`;
 }
 function bookingCalendar(v) {
   const day = bookingDate ?? startOfDay(), end = addDays(day,1);
@@ -43,15 +43,28 @@ function calendarAvailability(v, day) {
   const canBook = v.booking.on && at >= Date.now() && slot.free;
   return `<section class="panel stack">
     ${UI.select(t('book.time'),'calendar-time',slots.map(slot=>[slot.at,fmtTime(slot.at)]),at,'data-change="bookingCalendarTime"')}
-    <div class="reservation-table-grid">${v.tables.map(table=>{
+    ${floorAreas(v).map(area=>`<section class="floor-area stack"><h3>${esc(area)}</h3>${floorCanvas(v,area,table=>{
       const booking = overlaps.find(b=>Bookings.tableIds(b).includes(table.id));
       const label = t('table.n',{n:esc(table.name)});
-      const description = `<strong>${label}</strong><span>${esc(table.area)} · ${plural(table.seats,'guests')}</span>`;
-      if (booking) return `<div class="reservation-tile booked">${description}<span>${t('mix.bookedTable')} · ${esc(booking.name)} (${fmtTime(booking.at)})</span></div>`;
-      if (!canBook) return `<div class="reservation-tile">${description}<span>${t('mix.unavailableTable')}</span></div>`;
-      return `<button type="button" class="reservation-tile free" data-act="bookCalendarTable" data-at="${at}" data-id="${esc(table.id)}">${description}<span>${t('mix.freeTable')} · ${t('book.new')}</span></button>`;
-    }).join('')}</div></section>`;
+      const description = `<strong>${label}</strong><small>${plural(table.seats,'guests')}</small>`;
+      if (booking) return `<div class="floor-table booked">${description}<small>${fmtTime(booking.at)}</small></div>`;
+      if (!canBook) return `<div class="floor-table">${description}<small>${t('mix.unavailableTable')}</small></div>`;
+      return `<button type="button" class="floor-table free" data-act="bookCalendarTable" data-at="${at}" data-id="${esc(table.id)}">${description}<small>${t('mix.freeTable')}</small></button>`;
+    })}</section>`).join('')}</section>`;
 }
+function bookingTimeline(v) {
+  const day=bookingDate ?? startOfDay(), end=addDays(day,1), bookings=Bookings.of(v).filter(b=>b.at<end && b.at+v.booking.hold*MIN>day && Bookings.holds(b));
+  const now=Date.now(), pct=at=>Math.max(0,Math.min(100,(at-day)/(end-day)*100));
+  return `<section class="panel stack"><div class="row wrap">${UI.btn(t('mix.bookingPrevDay'),'bookingDateStep',{value:-1,cls:'light'})}${UI.field(t('book.day'),'timeline-date',isoDay(day),{type:'date',attrs:'data-change="bookingDate"'})}${UI.btn(t('mix.bookingNextDay'),'bookingDateStep',{value:1,cls:'light'})}${UI.btn(t('day.today'),'bookingDateToday',{cls:'light'})}</div>
+    <div class="timeline-scroll"><div class="timeline-board"><div class="timeline-row timeline-head"><strong>${t('table.one')}</strong><div class="timeline-track">${Array.from({length:24},(_,h)=>`<span style="left:${h/24*100}%">${String(h).padStart(2,'0')}:00</span>`).join('')}</div></div>
+    ${floorAreas(v).map(area=>`<h3>${esc(area)}</h3>${v.tables.filter(table=>(table.area||t('floor.default'))===area).map(table=>`<div class="timeline-row"><strong>${t('table.n',{n:esc(table.name)})} · ${table.seats}</strong><div class="timeline-track">${now>=day && now<end ? `<i class="timeline-now" style="left:${pct(now)}%"></i>` : ''}
+    ${bookings.filter(b=>Bookings.tableIds(b).includes(table.id)).map(b=>`<button class="timeline-booking ${b.status==='pending'?'pending':b.status==='seated'?'seated':''}" data-act="timelineBooking" data-id="${esc(b.id)}" style="left:${pct(b.at)}%;width:${Math.max(1,pct(b.at+v.booking.hold*MIN)-pct(b.at))}%" title="${esc(b.name)} · ${fmtTime(b.at)}">${esc(shortName(b.name))} · ${fmtTime(b.at)}</button>`).join('')}</div></div>`).join('')}`).join('')}
+    </div></div></section>`;
+}
+Actions.timelineBooking = d => {
+  const b=Bookings.get(d.id);
+  if (b?.venueId===myVenue().id) UI.modal(t('biz.reservations'),bookingRow(myVenue(),b));
+};
 Changes.bookingCalendarTime = el => { bookingCalendarTime=Number(el.value); render(); };
 Actions.bookCalendarTable = d => {
   const v = myVenue(), at = Number(d.at), day = startOfDay(at);
@@ -67,11 +80,170 @@ Changes.bookingDate = el => {
   bookingDate=startOfDay(new Date(el.value+'T12:00'));
   render();
 };
+let movingFloorTable = null;
 function reservationTables(v) {
-  return `<div class="grid-2"><section class="panel stack"><h2>${t('mix.bookingTables')}</h2>
-    ${v.tables.map(table=>`<div class="list-line row wrap"><strong class="grow">${t('table.n',{n:esc(table.name)})}</strong><span>${esc(table.area)} · ${plural(table.seats,'guests')}</span>${UI.btn(t('common.edit'),'reservationTableEdit',{id:table.id,cls:'light'})}</div>`).join('')}
+  const areas=floorAreas(v);
+  const moving = Tables.get(v, movingFloorTable);
+  return `<div class="stack"><section class="panel stack"><div class="row between wrap"><h2>${t('floor.title')}</h2>${UI.btn(t('floor.addArea'),'floorAreaAdd',{cls:'light'})}</div>
+    ${moving ? `<div class="notice row between wrap"><span>${t('floor.moveHint',{n:esc(moving.name)})}</span>${UI.btn(t('common.back'),'floorMoveCancel',{cls:'light small'})}</div>` : `<p class="sm muted">${t('floor.ownerHint')}</p>`}
+    ${areas.map(area=>`<section class="floor-area stack"><div class="row between"><h3>${esc(area)}</h3>${UI.btn(t('floor.resize'),'floorResize',{area,cls:'light small'})}</div>
+      ${floorCanvas(v,area,table=>`<button type="button" class="floor-table ${moving===table?'selected':''}" data-act="floorPlace" data-floor-drag${data({id:table.id,venue:v.id})}><strong>${t('table.n',{n:esc(table.name)})}</strong><small>${plural(table.seats,'guests')}</small></button>`,
+      (x,y)=>`<button type="button" class="floor-empty" data-act="floorCell"${data({area,x,y})} aria-label="${esc(t(moving?'floor.moveCell':'floor.addCell',{x,y}))}">${moving?'→':'+'}</button>`)}
+    </section>`).join('')}
     </section>${tableAddForm(v,true)}</div>`;
 }
+Actions.floorResize = d => {
+  const size=floorDimensions(myVenue(),d.area);
+  UI.modal(t('floor.resize'),`<form class="stack" data-form="floorResize" data-area="${esc(d.area)}">${UI.field(t('floor.cols'),'cols',size.cols,{type:'number',attrs:'min="2" max="12" required'})}${UI.field(t('floor.rows'),'rows',size.rows,{type:'number',attrs:'min="2" max="12" required'})}${UI.error()}${UI.submit(t('common.save'))}</form>`);
+};
+Forms.floorResize = (d,form) => {
+  const v=myVenue(), area=form.dataset.area, cols=Number(d.cols), rows=Number(d.rows);
+  if (![cols,rows].every(n=>Number.isInteger(n)&&n>=2&&n<=12)) return formError(form,t('error.tables'));
+  const tables=v.tables.filter(x=>(x.area||t('floor.default'))===area);
+  const { positions } = floorLayout(v, area);
+  if ([...positions.values()].some(p=>p.x>cols||p.y>rows)) return formError(form,t('floor.outside'));
+  v.floorSizes = { ...v.floorSizes, [area]: { cols, rows } };
+  tables.forEach(table=>table.floorPosition=positions.get(table.id)); Store.save(); UI.closeModal(); render();
+};
+Actions.floorMoveStart = d => {
+  if (!Tables.get(myVenue(),d.id)) return;
+  movingFloorTable = d.id;
+  UI.closeModal(); render();
+};
+Actions.floorMoveCancel = () => { movingFloorTable = null; render(); };
+
+function vacantFloorSlot(v, area, x, y) {
+  if (!floorAreas(v).includes(area)) return false;
+  return floorLayout(v,area).cells.some(cell=>cell.x===x && cell.y===y && !cell.table);
+}
+function saveFloorPositions(v, area) {
+  const { cells, positions } = floorLayout(v, area);
+  for (const { table } of cells) if (table) table.floorPosition = positions.get(table.id);
+}
+function moveFloorTable(v, table, destination) {
+  const { area } = destination, x = Number(destination.x), y = Number(destination.y);
+  if (!vacantFloorSlot(v,area,x,y)) return UI.toast(t('floor.occupiedCell'));
+  const originalArea = floorAreaOf(table);
+  const shape = floorPosition(v,originalArea,table).shape;
+  saveFloorPositions(v, originalArea);
+  if (originalArea !== area) {
+    saveFloorPositions(v, area);
+    table.area = area;
+  }
+  table.floorPosition = { x, y, shape };
+  movingFloorTable = null;
+  Store.save(); render(); UI.toast(t('common.saved'));
+}
+Actions.floorCell = d => {
+  const v = myVenue(), { area } = d, x = Number(d.x), y = Number(d.y);
+  const table = Tables.get(v,movingFloorTable);
+  if (table) return moveFloorTable(v,table,d);
+  if (!vacantFloorSlot(v,area,x,y)) return UI.toast(t('floor.occupiedCell'));
+  const next = Math.max(0, ...v.tables.map(table=>Number(table.name)||0)) + 1;
+  UI.modal(t('table.add'), `<form class="stack" data-form="floorNewTable"${data({venue:v.id,area,x,y})}>
+    ${UI.field(t('table.number'),'name',next,{attrs:'required maxlength="8"'})}
+    ${UI.field(t('table.seatsEach'),'seats',4,{type:'number',attrs:'required min="1" max="30"'})}
+    ${UI.select(t('floor.shape'),'shape',['square','round','long'].map(key=>[key,t('floor.'+key)]),'square')}
+    ${UI.error()}${UI.submit(t('common.save'))}</form>`, { sub: esc(area) });
+};
+
+let floorDrag = null, suppressFloorClick = false;
+document.addEventListener('pointerdown', event => {
+  if (!event.isPrimary || event.button !== 0 || floorDrag) return;
+  suppressFloorClick = false;
+  const source = event.target.closest('[data-floor-drag]');
+  if (!source) return;
+  const rect = source.getBoundingClientRect();
+  floorDrag = { source, rect, pointer: event.pointerId, x: event.clientX, y: event.clientY };
+});
+function floorDropTarget(event) {
+  return document.elementFromPoint(event.clientX,event.clientY)
+    ?.closest('.floor-editable .floor-position')?.querySelector('[data-act="floorCell"]');
+}
+document.addEventListener('pointermove', event => {
+  const drag = floorDrag;
+  if (!drag || drag.pointer !== event.pointerId) return;
+  if (!drag.source.isConnected) return clearFloorDrag();
+  const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+  if (!drag.preview) {
+    if (Math.hypot(dx,dy) < 7) return;
+    drag.source.setPointerCapture(event.pointerId);
+    drag.preview = document.createElement('div');
+    drag.preview.className = 'floor-drag-preview';
+    drag.preview.style.width = drag.rect.width + 'px';
+    drag.preview.style.height = drag.rect.height + 'px';
+    drag.preview.style.borderRadius = getComputedStyle(drag.source).borderRadius;
+    drag.preview.textContent = drag.source.querySelector('strong').textContent;
+    drag.preview.setAttribute('aria-hidden','true');
+    document.body.append(drag.preview);
+    drag.source.classList.add('floor-drag-source');
+  }
+  drag.preview.style.transform = `translate(${drag.rect.left+dx}px,${drag.rect.top+dy}px)`;
+  drag.target?.classList.remove('floor-drop-target');
+  drag.target = floorDropTarget(event);
+  drag.target?.classList.add('floor-drop-target');
+});
+function clearFloorDrag() {
+  const drag = floorDrag;
+  floorDrag = null;
+  if (!drag) return;
+  drag.source.classList.remove('floor-drag-source');
+  drag.target?.classList.remove('floor-drop-target');
+  drag.preview?.remove();
+}
+document.addEventListener('pointerup', event => {
+  const drag = floorDrag;
+  if (!drag || drag.pointer !== event.pointerId) return;
+  const destination = drag.preview && floorDropTarget(event)?.dataset;
+  suppressFloorClick = Boolean(drag.preview);
+  clearFloorDrag();
+  if (!destination) return;
+  Store.pull();
+  const v = myVenue(), table = Tables.get(v,drag.source.dataset.id);
+  if (table && v.id === drag.source.dataset.venue) moveFloorTable(v,table,destination);
+});
+for (const type of ['pointercancel','lostpointercapture']) {
+  document.addEventListener(type, event => {
+    if (floorDrag?.pointer === event.pointerId) clearFloorDrag();
+  });
+}
+document.addEventListener('click', event => {
+  if (!suppressFloorClick || event.detail === 0) return;
+  suppressFloorClick = false;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}, true);
+Forms.floorNewTable = (d,form) => {
+  const v = myVenue(), { venue, area } = form.dataset, x = Number(form.dataset.x), y = Number(form.dataset.y);
+  const name = d.name.trim(), seats = Number(d.seats);
+  if (v.id !== venue || !vacantFloorSlot(v,area,x,y)) return formError(form,t('floor.occupiedCell'));
+  if (!name || name.length>8 || !Number.isInteger(seats) || seats<1 || seats>30 || !['square','round','long'].includes(d.shape)) return formError(form,t('error.tables'));
+  if (v.tables.some(table=>table.name===name)) return formError(form,t('error.tableExists',{n:esc(name)}));
+  saveFloorPositions(v,area);
+  v.tables.push({ id:newId('t'), name, area, seats, code:tableCode(), floorPosition:{ x,y,shape:d.shape } });
+  Store.save(); UI.closeModal(); render(); UI.toast(t('common.saved'));
+};
+Actions.floorPlace = d => {
+  const v=myVenue(), table=Tables.get(v,d.id); if (!table) return;
+  const area=table.area||t('floor.default'), size=floorDimensions(v,area), p=floorPosition(v,area,table);
+  UI.modal(t('table.n',{n:esc(table.name)}),`<form class="stack" data-form="floorPlace" data-id="${esc(table.id)}">
+    ${UI.select(t('floor.col'),'x',Array.from({length:size.cols},(_,i)=>[i+1,i+1]),p.x)}${UI.select(t('floor.row'),'y',Array.from({length:size.rows},(_,i)=>[i+1,i+1]),p.y)}
+    ${UI.select(t('floor.shape'),'shape',['square','round','long'].map(k=>[k,t('floor.'+k)]),p.shape)}${UI.error()}<div class="row wrap">${UI.submit(t('common.save'))}${UI.btn(t('floor.move'),'floorMoveStart',{id:table.id,cls:'light'})}${UI.btn(t('common.edit'),'reservationTableEdit',{id:table.id,cls:'light'})}</div></form>`);
+};
+Forms.floorPlace = (d,form) => {
+  const v=myVenue(), table=Tables.get(v,form.dataset.id); if (!table) return;
+  const area=table.area||t('floor.default'), size=floorDimensions(v,area), x=Number(d.x), y=Number(d.y);
+  if (!Number.isInteger(x)||!Number.isInteger(y)||x<1||y<1||x>size.cols||y>size.rows||!['square','round','long'].includes(d.shape)) return formError(form,t('floor.outside'));
+  if (floorLayout(v,area).cells.some(cell=>cell.x===x && cell.y===y && cell.table && cell.table!==table)) return formError(form,t('floor.occupiedCell'));
+  saveFloorPositions(v,area);
+  table.floorPosition={x,y,shape:d.shape}; Store.save(); UI.closeModal(); render();
+};
+Actions.floorAreaAdd = () => UI.modal(t('floor.addArea'),`<form class="stack" data-form="floorAreaAdd">${UI.field(t('table.area'),'area','',{attrs:'required maxlength="30"'})}${UI.error()}${UI.submit(t('common.save'))}</form>`);
+Forms.floorAreaAdd = (d,form) => {
+  const v=myVenue(), area=d.area.trim();
+  if (!area || floorAreas(v).some(x=>x.toLowerCase()===area.toLowerCase())) return formError(form,t('error.exists'));
+  (v.floorAreas ||= []).push(area); Store.save(); UI.closeModal(); render();
+};
 Actions.reservationTableEdit = d => {
   const table=Tables.get(myVenue(),d.id);
   if (!table) return;
@@ -117,8 +289,8 @@ function bookingSetup(v) {
 Pages.business.reservations = () => {
   const v = myVenue(), on = v.booking.on, list = on || Bookings.ahead(v).length, toggle = moduleSwitch(v, 'reservations');
   const tab = !list && !['tables','rules'].includes(bookTab) ? 'tables' : bookTab;
-  return workTitle(t('biz.reservations'), t('book.sub'), toggle + (on && v.tables.length ? UI.btn(t('book.new'), 'bookingNew', { ic: 'plus' }) : '')) + (on ? '' : `<p class="notice amber spaced">${t('book.offNote')}</p>`) + (!v.tables.length ? `<p class="notice amber">${t('mix.bookingNoTables')}</p>` : '') + `<div class="filter-bar">${UI.segment([...(list ? [['list', t('book.tabList')], ['calendar',t('mix.bookingCalendar'),'calendar']] : []), ['tables',t('mix.bookingTables'),'table'], ['rules', t('book.tabRules'), 'gear']], tab, 'bookTab')}</div>` +
-    (tab === 'rules' ? blockedTimes(v) + bookingSetup(v) : tab === 'tables' ? reservationTables(v) : tab === 'calendar' ? bookingCalendar(v) : bookingList(v));
+  return workTitle(t('biz.reservations'), t('book.sub'), toggle + (on && v.tables.length ? UI.btn(t('book.new'), 'bookingNew', { ic: 'plus' }) : '')) + (on ? '' : `<p class="notice amber spaced">${t('book.offNote')}</p>`) + (!v.tables.length ? `<p class="notice amber">${t('mix.bookingNoTables')}</p>` : '') + `<div class="filter-bar">${UI.segment([...(list ? [['list', t('book.tabList')], ['calendar',t('mix.bookingCalendar'),'calendar'], ['timeline',t('floor.timeline'),'clock']] : []), ['tables',t('mix.bookingTables'),'table'], ['rules', t('book.tabRules'), 'gear']], tab, 'bookTab')}</div>` +
+    (tab === 'rules' ? blockedTimes(v) + bookingSetup(v) : tab === 'tables' ? reservationTables(v) : tab === 'calendar' ? bookingCalendar(v) : tab === 'timeline' ? bookingTimeline(v) : bookingList(v));
 };
 Actions.bookTab = d => { bookTab = d.value; render(); };
 Actions.bookView = d => { bookView = d.value; render(); };

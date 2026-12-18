@@ -54,6 +54,9 @@ function render() {
   if (Route.role === 'customer') Cart.prune();
   document.documentElement.lang = state.lang;
   $('#app').innerHTML = demoBar() + Layouts[Route.role](Pages[Route.role][Route.page](Route.param));
+  if (StreetMap.active && !StreetMap.active.getContainer().isConnected) {
+    StreetMap.active.remove(); StreetMap.active = null;
+  }
   document.title = `Klopa · ${$('#app h1')?.textContent || t('demo.' + Route.role)}`;
   scrolls.forEach(([k, left]) => { const el = $(`[data-keep-scroll="${k}"]`); if (el) el.scrollLeft = left; });
   if (window.scrollY !== y) window.scrollTo(0, y);
@@ -80,7 +83,7 @@ window.addEventListener('hashchange', route);
 
 /* ---------------- Live updates ---------------- */
 /** True while someone is typing, so a background refresh never wipes a half-filled form. */
-const isTyping = () => $('#modal').open || Boolean(document.activeElement?.closest?.('#app form'));
+const isTyping = () => $('#modal').open || Boolean($('#geo-zone-editor[data-dirty]') || document.activeElement?.closest?.('#app form'));
 let waitingRender = false;
 function syncTabs() {
   if (Store.pull()) waitingRender = true;
@@ -89,11 +92,40 @@ function syncTabs() {
   if (!isTyping()) { waitingRender = false; render(); }
 }
 window.addEventListener('storage', syncTabs);
+const tableReminderSlots = new Map();
+function remindTableStaff() {
+  if (Route.role !== 'business') return;
+  const v = myVenue(), interval = Math.max(1, v.qrRules?.reminder ?? 2);
+  const pending = [...Tables.calls(v).filter(c=>(c.status||'new')==='new'), ...myOrders().filter(o=>o.type==='dinein' && o.status==='new').map(o=>({id:o.id,at:o.createdAt}))];
+  const active = new Set(pending.map(c=>c.id));
+  for (const id of tableReminderSlots.keys()) if (!active.has(id)) tableReminderSlots.delete(id);
+  let ring = false;
+  for (const c of pending) {
+    const slot = Math.floor((Date.now()-c.at)/(interval*MIN));
+    if (slot > (tableReminderSlots.get(c.id) ?? 0)) { tableReminderSlots.set(c.id,slot); ring = true; }
+  }
+  if (ring) UI.beep(v.sounds.table || v.sounds.call);
+  $$('[data-table-wait]').forEach(box=>{
+    const at=Number(box.dataset.tableWait), attention=tableAttention(at,v);
+    box.classList.toggle('warn',attention==='warn'); box.classList.toggle('late',attention==='late');
+    box.classList.toggle('qr-overdue',attention==='late');
+    const timer=box.querySelector('[data-table-timer]');
+    if (timer) { timer.className='timer '+attention; timer.textContent=Math.max(0,Math.floor((Date.now()-at)/MIN))+' min'; }
+  });
+}
 setInterval(() => {
-  syncTabs(); Subs.sync(); cardTick();
+  syncTabs(); Subs.sync(); cardTick(); remindTableStaff();
+  if (Orders.syncTimed()) { Store.save(); if (!isTyping()) render(); else waitingRender = true; }
+  if (Tables.syncRequests()) {
+    Store.save();
+    if (!isTyping()) render(); else waitingRender = true;
+  }
+  $$('[data-deadline]').forEach(el => { el.textContent = Math.max(0,Math.ceil((Number(el.dataset.deadline)-Date.now())/MIN)) + ' min'; });
+  $$('[data-elapsed]').forEach(el => { el.textContent = Math.max(0,Math.floor((Date.now()-Number(el.dataset.elapsed))/MIN)) + ' min'; });
   // Waiting-time counters tick without redrawing the page.
   $$('[data-wait]').forEach(el => {
     const o = Orders.get(el.dataset.wait); if (!o) return;
+    if (el.closest('[data-table-wait]')) return;
     const wait = Orders.wait(o); el.textContent = `${Orders.waitMins(o)} min`; el.className = `timer ${wait}`;
     const box = el.closest('.ticket, .table-card'); box?.classList.toggle('late', wait === 'late'); box?.classList.toggle('warn', wait === 'warn');
   });

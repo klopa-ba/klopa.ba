@@ -118,7 +118,7 @@ Forms.venueData = (d, form) => {
   if (x.name.length < 2 || x.owner.length < 2) return formError(form, t('error.name')); if (!phoneOk(x.phone)) return formError(form, t('error.phone')); if (x.address.length < 4) return formError(form, t('error.address')); if (!x.logo) return formError(form, t('error.logo'));
   if (x.email && !emailOk(x.email)) return formError(form, t('error.email')); if (x.jib && !/^\d{13}$/.test(x.jib)) return formError(form, t('error.jib')); if (x.vatNo && !/^\d{12}$/.test(x.vatNo)) return formError(form, t('error.vatNo'));
   const cats = catValues(form, v); if (!cats.types.length) return formError(form, t('error.types'));
-  if (x.city !== v.city) { v.pos = CityMap.middle(); v.area = CityMap.rings(v.pos, ZONE_KM.slice(0, 2)); } // the old zones belong to another map
+  if (x.city !== v.city) { delete v.liveDelivery; v.pos = CityMap.middle(); v.area = CityMap.rings(v.pos, ZONE_KM.slice(0, 2)); } // the old zones belong to another map
   Object.assign(v, { name: x.name, owner: x.owner, phone: x.phone, city: x.city, address: x.address, desc: x.desc, descEn: x.descEn, logo: x.logo.toUpperCase(), color: x.color, cover: x.cover, ...cats });
   Object.assign(v.crm, { person: x.person, email: x.email, company: x.company, address: x.billAddress, jib: x.jib, vatNo: x.vatNo }); Store.save(); render(); UI.toast(t('common.saved'));
 };

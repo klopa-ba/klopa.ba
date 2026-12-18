@@ -29,7 +29,7 @@ const Facts = {
   suits: (i, diet) => i.labels.includes(diet) || diet === 'vege' && i.labels.includes('vegan'),
   /** Where the customer is: null when the address in this town is not known. */
   pos: v => Addresses.current(Customers.me(), v.city)?.pos || null,
-  km(v) { const pos = this.pos(v); return pos ? Venues.drive(v, pos).km : null; },
+  km(v) { const pos = this.pos(v); return pos ? Venues.drive(v, pos)?.km ?? null : null; },
   /** Minutes from the order to the door; null when the venue does not deliver to this customer. */
   minutes(v) {
     if (!Venues.delivers(v)) return null; const pos = this.pos(v); if (!pos) return v.prep + Math.min(...Venues.zones(v).map(z => z.mins));

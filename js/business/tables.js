@@ -8,8 +8,24 @@ Pages.business.tables = () => {
   const v = myVenue();
   if (!v.dineIn && Route.role==='admin') return tablesSetup(v);
   if (!v.dineIn) return workTitle(t('biz.tables'), t('table.sub')) + UI.empty(t('table.offTitle'), t('table.offText'), UI.btn(t('table.turnOn'), 'moduleOn', { id: 'tables' }), 'cevapi');
-  if (!v.tables.length) return workTitle(t('biz.tables'), t('table.sub')) + `<div class="grid-2">${tableAddForm(v)}<section class="panel"><h2>${t('table.stepsTitle')}</h2><ol class="steps">${[1, 2, 3].map(n => `<li>${t('table.step' + n)}</li>`).join('')}</ol></section></div>`;
-  return workTitle(t('biz.tables'), t('table.sub'), UI.segment([['live', t('table.tabLive'), 'grid'], ['setup', t('table.tabSetup'), 'qr']], tablesTab, 'tablesTab') + moduleSwitch(v, 'tables')) + (tablesTab === 'live' ? tablesLive(v) : tablesSetup(v));
+  return workTitle(t('biz.tables'), t('table.sub'), moduleSwitch(v, 'tables')) + tablesSetup(v) + qrRulesForm(v);
+};
+function qrRulesForm(v) {
+  const rules = v.qrRules || {};
+  const field = (key,value,min,max) => UI.field(t('mix.qr.'+key),key,rules[key] ?? value,{type:'number',attrs:`min="${min}" max="${max}"`});
+  return `<form class="panel stack" data-form="qrRules"><h2>${t('mix.qrSettings')}</h2>
+    <div class="field-row">${field('session',180,5,720)}${field('callCooldown',60,0,600)}${field('orderCooldown',30,0,600)}${field('reminder',2,1,120)}${field('escalation',4,1,120)}${field('autoClose',30,1,240)}</div>
+    ${UI.error()}${UI.submit(t('common.save'))}</form>`;
+}
+Forms.qrRules = (data,form) => {
+  const values = Object.fromEntries(['session','callCooldown','orderCooldown','reminder','escalation','autoClose'].map(key=>[key,Number(data[key])]));
+  if (!Number.isInteger(values.session) || values.session<5 || values.session>720
+    || !Number.isInteger(values.callCooldown) || values.callCooldown<0 || values.callCooldown>600
+    || !Number.isInteger(values.orderCooldown) || values.orderCooldown<0 || values.orderCooldown>600
+    || !Number.isInteger(values.reminder) || values.reminder<1 || values.reminder>120
+    || !Number.isInteger(values.escalation) || values.escalation<values.reminder || values.escalation>120
+    || !Number.isInteger(values.autoClose) || values.autoClose<values.escalation || values.autoClose>240) return formError(form,t('error.date'));
+  myVenue().qrRules=values; Store.save(); render(); UI.toast(t('common.saved'));
 };
 Actions.tablesTab = d => { tablesTab = d.value; render(); };
 const areasOf = v => [...new Set(v.tables.map(x => x.area))];
@@ -33,7 +49,7 @@ Actions.tableOpen = d => {
     <form data-form="settle" data-id="${table.id}">${guests.map(id => { const value = reward(id); return `<label class="radio-card reward-line"><input type="checkbox" name="reward" value="${id}" data-value="${value}" data-change="rewardPick" ${value ? '' : 'disabled'}>${icon('gift')}<span class="grow"><strong>${t('loy.readyFor', { n: esc(shortName(byId(state.customers, id)?.name)) })}</strong><br><small>${Loyalty.rewardText(v)}${value ? '' : '. ' + t('loy.dishMissing')}</small></span>${value ? `<b class="num">${km(-value)}</b>` : ''}</label>`; }).join('')}
       ${guests.length ? `<div id="reward-pin" hidden>${pinField()}</div>` : ''}${UI.error()}${i.live.length ? `<p class="notice amber">${t('table.stillLive', { n: plural(i.live.length, 'orders') })} </p>` : ''}
       ${i.orders.length ? UI.btn(t('board.show'), 'boardTable', { id: table.id, ic: 'board', cls: 'ink block' }) : ''}
-      <div class="modal-foot">${UI.btn(t('table.openMenu'), 'scanTable', { venue: v.id, code: table.code, ic: 'qr', cls: 'light' })}${UI.btn(t('entry.title'), 'entryFor', { id: table.id, ic: 'plus', cls: 'light' })}${i.orders.length ? `<button type="submit" class="btn green" ${i.live.length ? 'disabled' : ''}>${t('table.settle')}</button>` : ''}</div></form>`, { sub: `${esc(table.area)}${table.area ? ', ' : ''}${t('table.seats', { n: table.seats })}` });
+      <div class="modal-foot">${i.orders.length && !i.live.length ? '' : `${UI.btn(t('table.openMenu'), 'scanTable', { venue: v.id, code: table.code, ic: 'qr', cls: 'light' })}${UI.btn(t('entry.title'), 'entryFor', { id: table.id, ic: 'plus', cls: 'light' })}`}${i.orders.length ? `<button type="submit" class="btn green" ${i.live.length ? 'disabled' : ''}>${t('table.settle')}</button>` : ''}</div></form>`, { sub: `${esc(table.area)}${table.area ? ', ' : ''}${t('table.seats', { n: table.seats })}` });
 };
 Actions.entryFor = d => { Entry.clear('dinein'); UI.closeModal(); go('business', 'new', d.id); };
 Changes.rewardPick = () => { const el = $('#table-total'), box = $('#reward-pin'); if (box) box.hidden = !$('input[name=reward]:checked'); el.textContent = km(Number(el.dataset.total) - $$('input[name=reward]:checked').reduce((s, x) => s + Number(x.dataset.value), 0)); };
@@ -47,7 +63,7 @@ Forms.settle = (d, form) => {
 };
 
 /* ---------------- Setup and QR codes ---------------- */
-const tableAddForm = (v, reservations = false) => `<form class="panel stack" data-form="tablesAdd"><div><h2>${t('table.add')}</h2><p class="sm muted">${t(reservations ? 'mix.bookingTablesHint' : 'table.addSub')}</p></div><div class="field-row">${UI.field(t('table.from'), 'from', Math.max(0, ...v.tables.map(x => Number(x.name) || 0)) + 1, { type: 'number', attrs: 'min="1" max="999"' })}${UI.field(t('table.count'), 'count', v.tables.length ? 1 : 10, { type: 'number', attrs: 'min="1" max="60"' })}${UI.field(t('table.seatsEach'), 'seats', 4, { type: 'number', attrs: 'min="1" max="30"' })}</div>${UI.field(t('table.area'), 'area', areasOf(v).at(-1) ?? t('table.areaDefault'), { hint: t('table.areaHint'), attrs: 'maxlength="30"' })}${UI.error()}<div>${UI.submit(t('table.addBtn'))}</div></form>`;
+const tableAddForm = (v, reservations = false) => `<form class="panel stack" data-form="tablesAdd"><div><h2>${t('table.add')}</h2><p class="sm muted">${t(reservations ? 'mix.bookingTablesHint' : 'table.addSub')}</p></div><div class="field-row">${UI.field(t('table.from'), 'from', Math.max(0, ...v.tables.map(x => Number(x.name) || 0)) + 1, { type: 'number', attrs: 'min="1" max="999"' })}${UI.field(t('table.count'), 'count', v.tables.length ? 1 : 10, { type: 'number', attrs: 'min="1" max="60"' })}${UI.field(t('table.seatsEach'), 'seats', 4, { type: 'number', attrs: 'min="1" max="30"' })}</div>${UI.field(t('table.area'), 'area', (v.floorAreas || []).at(-1) ?? areasOf(v).at(-1) ?? t('table.areaDefault'), { hint: t('table.areaHint'), attrs: 'maxlength="30" list="table-area-options"' })}<datalist id="table-area-options">${floorAreas(v).map(area=>`<option value="${esc(area)}"></option>`).join('')}</datalist>${UI.error()}<div>${UI.submit(t('table.addBtn'))}</div></form>`;
 
 function tablesSetup(v) {
   return `<div class="grid-2 wide-left"><section class="panel"><div class="panel-head"><div><h2>${t('table.codes')}</h2><p>${t('table.codesSub')}</p></div>${UI.btn(t('table.printAll'), 'printCodes', { ic: 'receipt', cls: 'ink' })}</div>
@@ -77,7 +93,7 @@ Forms.tableEdit = (d, form) => {
   if (Bookings.of(v).some(b => Bookings.tableIds(b).includes(x.id) && Bookings.holds(b) && b.guests > seats + sum(v.tables.filter(table => table.id !== x.id && Bookings.tableIds(b).includes(table.id)), table=>table.seats))) return formError(form,t('mix.bookingInUse'));
   Tables.orders(v, x).forEach(o => { o.table = name; }); Object.assign(x, { name, area: d.area.trim(), seats }); Store.save(); UI.closeModal(); render(); UI.toast(t('common.saved'));
 };
-const tableInUse = (v, x) => { const busy = Tables.orders(v, x).length > 0 || Bookings.of(v).some(b => Bookings.tableIds(b).includes(x.id) && Bookings.holds(b)); if (busy) UI.toast(t('mix.bookingInUse')); return busy; };
+const tableInUse = (v, x) => { const busy = Tables.orders(v, x).length > 0 || Tables.calls(v,x).length > 0 || Bookings.of(v).some(b => Bookings.tableIds(b).includes(x.id) && Bookings.holds(b)); if (busy) UI.toast(t('mix.bookingInUse')); return busy; };
 Actions.tableDelete = d => { const v = myVenue(), x = Tables.get(v, d.id); if (x && !tableInUse(v, x)) UI.confirm(t('table.deleteTitle', { n: esc(x.name) }), t('table.deleteText'), t('common.delete'), 'tableDeleteYes', { id: x.id }, 'danger'); };
 Actions.tableDeleteYes = d => { const v = myVenue(), x = Tables.get(v, d.id); UI.closeModal(); if (x && !tableInUse(v, x)) { state.calls = state.calls.filter(c => c.tableId !== x.id || c.venueId !== v.id); v.tables = v.tables.filter(y => y !== x); Store.save(); } render(); };
 Actions.codeAsk = d => { const v = myVenue(), x = Tables.get(v, d.id); if (x && Tables.orders(v,x).length) return UI.toast(t('table.inUse')); if (x) UI.confirm(t('table.newCode'), t('table.newCodeText'), t('table.newCode'), 'codeNew', { id: x.id }); };

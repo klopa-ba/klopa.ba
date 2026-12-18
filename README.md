@@ -1,12 +1,22 @@
 # Klopa – presentation mockup
 
-A clickable demo of a restaurant marketplace for Bosnia and Herzegovina. It has three views: **Customer (Kupac)**, **Business (Objekat)** and **Admin**. Customers order delivery, pickup, or straight to their table by scanning a QR code. Delivery and pickup need a sign-in with Google or email; at the table nobody has to sign in. Payment is always in cash.
+The QR table module now records three staff requests. A guest can send menu items, call a waiter, or ask for the bill. These requests appear as cards in the existing Business → Live orders columns, alongside delivery and pickup orders, and respond to the table filter. A waiter can accept a table order and choose a preparation time, or refuse it with a reason. Accepted table orders move to In progress and complete automatically when their time expires; the completed card blinks for five minutes so staff can verify the table. Staff then confirm completion or correct the outcome with a recorded reason. A correction can reopen the request for five minutes or record that it was not completed. The waiter can add five minutes while it is in progress. Preparation choices for delivery and pickup include 5 and 90 minutes. Staff enter food orders in their own POS. Business → Tables contains QR codes and timing settings. QR requests do not enter the kitchen, payment, or POS workflow. A QR-only shop can enable Tables and the digital menu without pickup or delivery.
+
+The browser-local demo plays sound while the business page is open. Locked-screen push notifications, a shared staff shift roster, and guaranteed first-person assignment across devices require the future server and notification service. A 3-hour QR session is the configurable default.
+
+**Business → Delivery** shows the live OpenStreetMap editor in the shop’s city. Pin the shop, select a zone, tap its boundary points, then choose **Finish boundary**. Use **Test location** to check pricing and **Publish zones** to apply the draft. The lower number wins where zones overlap. Demo grid shops retain their existing rules until a live plan is published. Published zones use confirmed street map pins at checkout. Older addresses need a new pin for those shops. The editor needs internet access and an HTTP or HTTPS page. On Windows, double-click **Start Klopa.cmd** with Python 3 installed and keep its window open. It opens the editor at `http://127.0.0.1:8000`. Order details and the driver screen include a direct Google Maps route link.
+
+KLOPA helps shops organize online orders, table orders, and reservations on a phone or tablet. Shops enter sales in their own POS or cash register manually. The mockup does not connect to those systems.
+
+For shops using the simple order workflow, **Business → Orders → Timed completion** can mark accepted delivery and pickup orders complete when the selected preparation time expires. Staff can extend the time. Every completed pickup or delivery order has **Correct outcome** on the board and in Order history. Staff choose **Still in progress** or **Customer did not receive**, select an issue type, and write a reason. The correction is recorded in the order notes and correction history. If cash collection was already confirmed, the issue is recorded while the completed and collected status stays intact. The timed setting applies to newly accepted orders.
+
+A clickable demo of a restaurant marketplace for Bosnia and Herzegovina. It has three views: **Customer (Kupac)**, **Business (Objekat)** and **Admin**. Customers order delivery or pickup; at a scanned QR table they send menu items or a service request to the waiter. Delivery and pickup need a sign-in with Google or email; at the table nobody has to sign in. Payment is handled by the shop outside this tool.
 
 There is no server, no real payment and no real data. All names, phone numbers, orders and reviews are made up.
 
 ## How to open it
 
-Double-click `index.html`. It needs no installation and works offline. Use a current version of Chrome, Edge or Firefox.
+Double-click `index.html` for the offline demo. For drawing on a real street map, open **Start Klopa.cmd** and keep its window open. The browser stores demo changes separately for the file and local web server versions.
 
 - The dark bar at the top switches between the three views. **Promjene** in the same bar is the change log: a timeline of every update, with links to the place in the demo.
 - **Resetuj demo** returns everything to the starting state. Do this before every presentation.
@@ -27,13 +37,17 @@ Open **index.html** and click **Primjeri / Examples** in the top bar. These are 
 3. **Pekara Sunce** — pickup without a delivery address. Choose a pastry, place the order and use the same venue’s live board to accept and hand over. Confirm collection separately.
 4. **Pizza Park** — delivery and pickup. Choose the service before adding food. In Business → Shop services pause delivery and confirm that pickup still works. Both share one online service price.
 5. **Restoran Una** — start signed in with the Tuzla demo profile, order at least 12 KM for delivery, accept in Live orders, start and finish in Kitchen, then assign a name in Driver. Mark a failed attempt, retry, deliver and confirm collection. Compare the till before and after collection. No staff screen adds a charge.
-6. **Kafe Most** — choose Try table 1. This signs out the demo customer. Order as a guest, request assistance or the bill, serve the order and settle in Tables. To show a dedicated waiter screen, try the table at Restoran Una or enable Waiter together with admin. Sign back in for online checkout.
+6. **Kafe Most** — choose Try table 1. This signs out the demo customer. Send menu items as a guest, request assistance or the bill, then use Business → Orders to take and close each request. The shop records sales in its own POS. To show a dedicated waiter screen, enable Waiter together with admin. Sign back in for online checkout.
 
 7. **Bistro Park** — search in Tuzla with Digital menu and Reservations selected. Choose Reserve a table on the result, or open the profile to browse dishes and choose a time. The combined price is 21 KM per month before VAT. In Admin add pickup to the same venue with owner confirmation. Reopen the same profile and show that the menu now accepts orders alongside bookings.
 
 Every venue has one profile at `index.html?venue=ID`. Existing links ending in `&menu=1` or `&reserve=1` jump to sections of that profile. Direct-link-only venues stay out of search.
 
 ### Demonstrate the reservation calendar
+
+In Business → Reservations → Reservation tables, add a floor or area and add tables with that area name. The layout displays tables as touch friendly cards grouped by area. In the customer reservation form, choose a time and select one or more free tables. Occupied tables appear grey without guest details. A selected table request awaits owner confirmation, and the owner can change the assignment before confirming. The layout uses a grid of cards and does not include image uploads or free positioning.
+
+Use **Resize area** to set each area's grid dimensions. Tap **+** on an empty grid cell to add a table. Drag a table with a mouse or finger and release it over an empty cell. You can also tap a table, choose **Move table**, and tap an empty cell in the same area or another area. The customer reservation form uses the saved layout and marks occupied tables for the chosen time. **Timeline** shows reservations against a horizontally scrollable hourly scale. Customers can also request an area. Reservation duration follows the shop's configured hold time.
 
 Open Business → Reservations → Reservation tables to add or edit table numbers, areas and seats. In **Calendar**, select a date and time to see free and booked tables. Tap a free table to start a reservation with that time and table selected. For a larger party, select additional free tables and check the combined seat count before saving. The daily agenda below shows bookings by table. Use **Confirm** or **Change table** to assign one or more tables to an existing request or booking. A customer can see the assigned table on the shop profile and in My reservations. Brzi Griz has sample tables and works without QR ordering.
 
@@ -97,7 +111,7 @@ Version 18 adds the examples to existing version 17 data. Previously completed o
 
 ### 4. Zones and order history, 2.5 minutes
 
-1. Open **Dostava i zone**. Choose **Zona 1**, drag over the map, then click **Poništi zadnju izmjenu**. Use **Provjeri mjesto** to see what a customer at that place pays.
+1. Open **Dostava i zone**. Pin the shop, select **Zona 1**, and tap points around its boundary. Finish the boundary, then use **Provjeri lokaciju** to check what a customer at that location pays.
    *"No street lists. You paint where you drive."*
 2. Click **Nova narudžba**, choose a table, tap two dishes and send. This is for guests without a phone and for phone orders.
 3. Open **Sve narudžbe**, search for a phone number or a dish, open an order and add an internal note.
@@ -187,8 +201,8 @@ Version 18 adds the examples to existing version 17 data. Previously completed o
 - **Visits** are counted as numbers per day, without any data about the person.
 - **Modules:** Admin publishes the agreed services with the owner. Shop staff can pause individual channels during a shift. Live commitments stay accessible. The Moduli page controls additional features.
 - **Reservations:** the venue sets how many guests can have a reservation at the same time, the biggest group, how long a table is kept and how late a guest can reserve. They are confirmed at once or by staff; the guest is told in the app, and by email and SMS if the venue chooses (not really sent in the demo). Times follow the opening hours, up to 30 days ahead. If the venue has tables, the smallest free one that fits is suggested. A guest needs a profile and can have one reservation per venue per day; staff can enter phone reservations for anyone. Switching the module off stops new reservations, and those already made stay valid.
-- **Delivery zones** are numbers 1, 2 and 3, painted on the map. Each has its own price, minimum order, ride time and free delivery limit. The longest distance is set in Admin → Postavke platforme.
-- **The maps are simplified drawings**, not street maps, so the demo works offline.
+- **Delivery zones** are numbers 1, 2 and 3, drawn on the street map. Each has its own price, minimum order, ride time and free delivery limit. The longest distance is set in Admin → Postavke platforme.
+- The legacy demo grid works offline. The OpenStreetMap overview and editor need internet access.
 - **Sign-in** is a demo: it does not contact Google and sends no email. A real version needs a Google client ID and a server that sends and checks the codes.
 - **Messages to customers** reach only people who switched offers on and did not mute the venue. A venue buys from 1 to 1000 messages at once; the more it buys, the less one costs. It can send straight away, as often as it wants, and messages do not expire. One sending uses one message, however many customers get it. The price goes on the monthly bill. Admin sets the price list in Paketi i cijene.
 - **Marketing is paid:** the rows on the home page, the featured place and offer badges in the venue list need approval from Admin. Messages do not. On its own page a venue shows its offers for free. A venue can buy a row only for an offer it really has.

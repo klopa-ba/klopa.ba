@@ -36,3 +36,8 @@
 #setup-staff[open] summary, .shop-tabs details[open] summary { margin-bottom:8px; }
 
 
+.order-timing { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin-bottom:14px; }
+.order-timing > div { display:grid; gap:3px; }
+.order-timing span { color:var(--muted); font-size:var(--fs-sm); }
+.order-timing strong { font-variant-numeric:tabular-nums; }
+.street-reference { width:100%; height:310px; border:1px solid var(--line); border-radius:var(--r-sm); }

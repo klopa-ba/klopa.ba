@@ -24,12 +24,13 @@ function bookOpen(v, staff = false, existing = null, asGuest = false, preferredD
   if (!v?.tables.length) return UI.toast(t('mix.bookingNoTables'));
   const days = Bookings.days(v, staff, existing?.id); if (!days.length) { UI.toast(t('book.noDays')); return; }
   const me = Customers.me(), most = Bookings.most(v, staff, existing), guests = Math.min(existing?.guests || 2, Tables.get(v,selection?.table)?.seats || most, most); bookDraft = { asGuest: asGuest || !!existing?.guestBooking, venueId: v.id, guests, staff, edit: existing?.id, at: selection?.at || existing?.at || null, day: days.find(d => existing && d === startOfDay(existing.at)) || (days.includes(preferredDay) ? preferredDay : null) || days.find(d => Bookings.slots(v, d, guests, staff, existing?.id).some(s => s.free)) || days[0] };
-  bookDraft.tableIds = selection ? [selection.table] : [];
+  bookDraft.tableIds = selection ? [selection.table] : existing ? [...Bookings.tableIds(existing)] : [];
   UI.modal(t(existing ? 'mix.edit' : staff ? 'book.new' : 'book.title'), `<form class="stack" data-form="booking" novalidate>
     <div class="field-row">${UI.select(t('book.guests'), 'guests', Array.from({ length: most }, (_, i) => [i + 1, plural(i + 1, 'guests')]), guests, 'data-change="bookGuests"')}${UI.select(t('book.day'), 'day', days.map(d => [d, bookingDay(d)]), bookDraft.day, 'data-change="bookDay"')}</div>
     ${!existing && bookDraft.day > startOfDay() ? `<small class="notice">${t('mix.firstDay')}</small>` : ''}
     <fieldset class="stack tight"><legend class="label">${t('book.time')}</legend><div id="book-times" class="stack tight">${bookTimes()}</div></fieldset>
-    ${staff ? '<div id="book-seating"></div>' : ''}
+    ${staff ? '' : UI.select(t('floor.preference'),'areaPreference',[['',t('floor.any')],...floorAreas(v).map(area=>[area,area])],existing?.areaPreference||'','data-change="bookArea"')}
+    <div id="book-seating"></div>
     ${staff || bookDraft.asGuest || Customers.isGuest() ? `<div class="field-row">${UI.field(t('common.name'), 'name', existing?.name || '')}${UI.field(t('common.phone'), 'phone', existing?.phone || '', { type: 'tel' })}</div>` : `<p class="sm muted">${t('book.for', { n: `${esc(me.name)}, ${esc(me.phone)}` })}</p>`}
     ${UI.field(t('book.note'), 'note', existing?.note || '', { attrs: `maxlength="120" placeholder="${t('book.notePh')}"` })}${UI.error()}
     <p class="notice" id="group-booking-hint" aria-live="polite" hidden></p><button id="book-submit" class="btn block" type="submit">${t(existing || staff ? 'book.save' : v.booking.auto ? 'book.submit' : 'book.ask')}</button>${staff ? '' : `<small>${t(v.booking.auto ? 'book.autoHint' : 'book.askHint')} ${t('book.bigger', { n: most, p: esc(v.phone) })}</small>`}</form>`, { sub: esc(v.name) });
@@ -52,6 +53,12 @@ function showBookSeating() {
   const container = $('#book-seating');
   if (!container) return;
   const draft = bookDraft, v = Venues.get(draft.venueId);
+  if (!draft.staff) {
+    const free = draft.at ? Bookings.freeTables(v,{at:draft.at,id:draft.edit}) : [];
+    draft.tableIds = draft.tableIds.filter(id=>free.some(table=>table.id===id));
+    container.innerHTML = floorPlan(v, draft.at, draft.tableIds, 'guest', draft.edit);
+    return;
+  }
   if (!draft.at) { container.innerHTML = ''; return; }
   const free = Bookings.freeTables(v,draft);
   draft.tableIds = draft.tableIds.filter(id=>free.some(table=>table.id===id));
@@ -61,8 +68,70 @@ function showBookSeating() {
   }
   container.innerHTML = seatingPicker(free,draft.tableIds);
 }
+function floorAreas(v) { return [...new Set([...(v.floorAreas || []), ...v.tables.map(table=>table.area || t('floor.default'))])]; }
+const floorAreaOf = table => table.area || t('floor.default');
+function floorDimensions(v, area) {
+  const size = v.floorSizes?.[area] || {};
+  const count = v.tables.filter(table => floorAreaOf(table) === area).length;
+  const cols = Math.max(2, Math.min(12, size.cols || 6));
+  return { cols, rows: Math.max(2, size.rows || 0, Math.ceil(count / cols) + (size.rows ? 0 : 1)) };
+}
+function floorLayout(v, area) {
+  const { cols, rows } = floorDimensions(v, area);
+  const tables = v.tables.filter(table => floorAreaOf(table) === area);
+  const cells = Array.from({ length: cols * rows }, (_, index) => ({
+    x: index % cols + 1, y: Math.floor(index / cols) + 1, table: null
+  }));
+  const positions = new Map();
+  const place = (table, cell) => {
+    cell.table = table;
+    positions.set(table.id, { x: cell.x, y: cell.y, shape: table.floorPosition?.shape || 'square' });
+  };
+  for (const table of tables) {
+    const p = table.floorPosition;
+    const cell = p && cells.find(cell => cell.x === p.x && cell.y === p.y);
+    if (cell && !cell.table) place(table, cell);
+  }
+  for (const table of tables) {
+    if (!positions.has(table.id)) place(table, cells.find(cell => !cell.table));
+  }
+  return { cols, rows, positions, cells };
+}
+function floorPosition(v, area, table) { return floorLayout(v, area).positions.get(table.id); }
+function floorCanvas(v, area, renderTable, renderEmpty = null) {
+  const { cols, rows, positions, cells } = floorLayout(v, area);
+  const scroll = renderEmpty ? ` data-keep-scroll="floor-${floorAreas(v).indexOf(area)}"` : '';
+  return `<div class="floor-canvas-scroll"${scroll}><div class="floor-canvas ${renderEmpty ? 'floor-editable' : ''}" style="--cols:${cols};--rows:${rows}">${cells.map(({x,y,table})=>{
+    const shape = table ? positions.get(table.id).shape : '';
+    const content = table ? renderTable(table) : renderEmpty?.(x,y);
+    return content ? `<div class="floor-position ${shape==='round'?'round':shape==='long'?'long':''}" style="grid-column:${x};grid-row:${y}">${content}</div>` : '';
+  }).join('')}</div></div>`;
+}
+function floorPlan(v, at, selected = [], mode = 'guest', skip = null) {
+  const areas = floorAreas(v);
+  const free = at ? new Set(Bookings.freeTables(v,{at,id:skip}).map(table=>table.id)) : new Set();
+  return `<section class="floor-plan stack"><h3>${t('floor.title')}</h3><small>${t('floor.hint')}</small>
+    ${areas.map(area=>`<details open class="floor-area"><summary>${esc(area)}</summary>${floorCanvas(v,area,table=>{
+      const available = free.has(table.id), active=selected.includes(table.id);
+      const content=`<strong>${t('table.n',{n:esc(table.name)})}</strong><small>${plural(table.seats,'guests')}</small><small>${t(!at?'floor.pickTime':available?'mix.freeTable':'mix.bookedTable')}</small>`;
+      return mode==='guest' ? `<button type="button" class="floor-table ${available?'free':'booked'} ${active?'selected':''}" data-act="floorSelect" data-id="${esc(table.id)}" aria-pressed="${active}" ${available?'':'disabled'}>${content}</button>` : `<div class="floor-table ${at?(available?'free':'booked'):''}">${content}</div>`;
+    })}</details>`).join('')}</section>`;
+}
+Actions.floorSelect = (d, button) => {
+  if (!bookDraft?.at || bookDraft.staff) return;
+  const v=Venues.get(bookDraft.venueId);
+  if (!Bookings.freeTables(v,{at:bookDraft.at,id:bookDraft.edit}).some(table=>table.id===d.id)) return;
+  bookDraft.tableIds=bookDraft.tableIds.includes(d.id)?bookDraft.tableIds.filter(id=>id!==d.id):[...bookDraft.tableIds,d.id];
+  const selected = bookDraft.tableIds.includes(d.id);
+  button.classList.toggle('selected', selected);
+  button.setAttribute('aria-pressed', String(selected));
+  showBookRequestHint();
+};
 function showBookSelection() {
   showBookSeating();
+  showBookRequestHint();
+}
+function showBookRequestHint() {
   const draft = bookDraft;
   if (draft.staff) return;
   const v = Venues.get(draft.venueId);
@@ -71,12 +140,13 @@ function showBookSelection() {
   const notice = $('#group-booking-hint');
   notice.hidden = !needsGroup;
   notice.textContent = needsGroup ? t('mix.groupBookingRequest') : '';
-  $('#book-submit').textContent = t(draft.edit ? 'book.save' : !v.booking.auto || needsGroup ? 'book.ask' : 'book.submit');
+  $('#book-submit').textContent = t(draft.edit ? 'book.save' : !v.booking.auto || needsGroup || draft.tableIds.length ? 'book.ask' : 'book.submit');
 }
 const showTimes = () => { $('#book-times').innerHTML = bookTimes(); showBookSelection(); };
 Changes.bookGuests = el => { bookDraft.guests = Number(el.value); showTimes(); };
 Changes.bookDay = el => { bookDraft.day = Number(el.value); showTimes(); };
 Changes.bookTime = el => { bookDraft.at = Number(el.value); showBookSelection(); };
+Changes.bookArea = el => { bookDraft.areaPreference=el.value; };
 Actions.bookOpen = d => { const v = Venues.get(d.id); if (Customers.isBlocked(Customers.me().phone)) { UI.toast(t('book.blocked')); return; } bookOpen(v); };
 Forms.booking = (d, form) => {
   const { venueId, staff, guests, at } = bookDraft, v = Venues.get(venueId), me = Customers.me(); const contact = staff || bookDraft.asGuest || Customers.isGuest(); if (!staff && Customers.isBlocked(contact ? d.phone : me.phone)) return formError(form, t("book.blocked"));
@@ -86,15 +156,17 @@ Forms.booking = (d, form) => {
   const prev = bookDraft.edit ? Bookings.get(bookDraft.edit) : null;
   if (bookDraft.edit && (!Bookings.owns(prev) || !Bookings.isAhead(prev) || prev.venueId !== v.id)) return formError(form, t('book.off'));
   const problem = Bookings.problem(v, { at, guests, ...who }, staff, prev?.id); if (problem) { showTimes(); return formError(form, t(problem)); }
-  const values = { ...who, guestBooking: !staff && contact, at, guests, note: d.note.trim() };
+  const values = { ...who, guestBooking: !staff && contact, at, guests, note: d.note.trim(), areaPreference: staff ? (prev?.areaPreference || '') : (d.areaPreference || '') };
   const seating = { ...values, id: prev?.id };
-  const chosen = staff ? new FormData(form).getAll('bookingTable') : Bookings.tableIds(prev);
+  const chosen = staff ? new FormData(form).getAll('bookingTable') : bookDraft.tableIds.length ? bookDraft.tableIds : Bookings.tableIds(prev);
   if (staff && !Bookings.assignmentFits(v,seating,chosen)) return formError(form,t('mix.fitTables'));
-  const tableIds = Bookings.assignmentFits(v,seating,chosen) ? chosen : Bookings.suggestedTables(v,seating);
+  if (!staff && bookDraft.tableIds.length && !Bookings.assignmentFits(v,seating,chosen)) return formError(form,t('mix.fitTables'));
+  const preferred = !chosen.length && values.areaPreference ? Bookings.freeTables(v,seating).filter(table=>(table.area||t('floor.default'))===values.areaPreference && table.seats>=guests).sort((a,b)=>a.seats-b.seats)[0]?.id : null;
+  const tableIds = Bookings.assignmentFits(v,seating,chosen) ? chosen : preferred ? [preferred] : Bookings.suggestedTables(v,seating);
   if (!tableIds.length) return formError(form,t('book.taken'));
   const keepConfirmation = prev?.status === 'confirmed' && prev.at === at && prev.guests === guests
     && tableIds.length > 1 && tableIds.every(id=>chosen.includes(id));
-  const b = prev || Bookings.add(v, { ...values, tableIds }, staff);
+  const b = prev || Bookings.add(v, { ...values, tableIds, requestedTable:!staff && (bookDraft.tableIds.length>0 || !!values.areaPreference) }, staff);
   if (prev) {
     Object.assign(b, values);
     Bookings.assign(b,tableIds);
