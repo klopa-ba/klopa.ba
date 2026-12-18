@@ -9,7 +9,7 @@ const Store = {
     try { state = JSON.parse(localStorage.getItem(this.key)); this.rev = localStorage.getItem(this.revKey); } catch { state = null; }
     if ([17,18].includes(state?.version)) { installExamples(state.version === 17); this.save(); }
     if (state?.version === 19) { installReservationTables(); this.save(); }
-    if (!state || state.version !== 20) { this.first = !state; this.reset(); return; }
+    if (!state || state.version !== 23) { this.first = !state; this.reset(); return; }
     if (this.freshen()) this.save(); Subs.sync();
   },
   save() {

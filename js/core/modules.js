@@ -54,7 +54,7 @@ const BOOKING_STAFF_STEP = 15;
 const BOOKING_REASONS = ['full', 'closed', 'other'];
 const BOOKING_TONE = { pending: 'amber', confirmed: 'green', seated: 'blue', declined: 'red', cancelled: '', noshow: 'red', done: '', expired: '' };
 const Bookings = {
-  get: id => byId(state.bookings, id),
+  get: id => id && state ? byId(state.bookings, id) : null,
   of: v => state.bookings.filter(b => b.venueId === v.id).sort((a, b) => a.at - b.at),
   /** Takes up seats: waiting for an answer, confirmed or already here. */
   holds: b => ['pending', 'confirmed', 'seated'].includes(state ? Bookings.state(b) : b.status),
@@ -62,8 +62,10 @@ const Bookings = {
   duration(v,b) { return b?.duration ?? v?.booking?.hold ?? 120; },
   end(v,b) { return b.completedAt ?? b.at + this.duration(v,b) * MIN; },
   occupancyStart(b) { return Math.min(b.at,b.seatedAt ?? b.at); },
-  occupancyEnd(v,b) { return Math.max(this.end(v,b), b.status==='seated' ? Date.now()+MIN : 0); },
-  state(b) { const over = this.end(Venues.get(b.venueId),b) <= Date.now(); return b.status === 'pending' && b.at < Date.now() ? 'expired' : b.status === 'confirmed' && over ? 'done' : b.status; },
+  occupancyEnd(v,b) { return Math.max(this.end(v,b), b.status==='seated' && !this.stale(v,b) ? Date.now()+MIN : 0); },
+  /** Guests marked as seated long ago and never finished: the visit is over. */
+  stale(v,b) { return b.status==='seated' && this.end(v,b) + 12*60*MIN <= Date.now(); },
+  state(b) { const v = Venues.get(b.venueId), over = this.end(v,b) <= Date.now(); return b.status === 'pending' && b.at < Date.now() ? 'expired' : (b.status === 'confirmed' && over) || this.stale(v,b) ? 'done' : b.status; },
   isAhead(b) { return ['pending', 'confirmed'].includes(this.state(b)); },
   ahead(v) { return this.of(v).filter(b => this.isAhead(b)); },
   waiting(v) { return this.of(v).filter(b => this.state(b) === 'pending'); },

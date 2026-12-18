@@ -88,5 +88,5 @@ function installReservationTables() {
       if (!b.tableId) b.tableId = Bookings.pickTable(v,b);
     }
   }
-  state.version=20;
+  state.version=Math.max(state.version||0,20);
 }

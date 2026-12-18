@@ -1,4 +1,4 @@
-/* klopa.ba Floor Engine — evening timeline (one row per table, drag to move/resize) */
+/* KLOPA floor plan — evening timeline (one row per table, drag to move/resize) */
 window.FE = window.FE || {};
 
 FE.timeline = {
@@ -58,7 +58,7 @@ FE.timeline = {
         </div>`;
       });
     });
-    if (!f.tables.length) rows = `<p class="muted pad">${t('noBookings')}</p>`;
+    if (!f.tables.length) rows = `<p class="fe-muted pad">${t('noBookings')}</p>`;
 
     const ref = FE.refNow(date);
     const nowLine = isFinite(ref) && ref >= from && ref <= to ? `<div class="tl-now" style="left:${this.x(ref)}px"><span>${FE.hm(ref)}</span></div>` : '';
@@ -66,12 +66,12 @@ FE.timeline = {
 
     el.innerHTML = `
       <div class="tl-toolbar">
-        <span class="muted small hide-sm">${t('tapToBook')}</span>
+        <span class="fe-muted small hide-sm">${t('tapToBook')}</span>
         <div class="btn-row">
-          <button class="btn icon" data-z="-1" title="${t('zoomOut')}">−</button>
-          <button class="btn icon" data-z="1" title="${t('zoomIn')}">＋</button>
-          <button class="btn" data-act="new">＋ ${t('newReservation')}</button>
-          <button class="btn soft" data-act="map">◎ ${t('showOnMap')}</button>
+          <button type="button" class="fe-btn icon" data-z="-1" title="${t('zoomOut')}">−</button>
+          <button type="button" class="fe-btn icon" data-z="1" title="${t('zoomIn')}">＋</button>
+          <button type="button" class="fe-btn" data-act="new">＋ ${t('newReservation')}</button>
+          <button type="button" class="fe-btn soft" data-act="map">◎ ${t('showOnMap')}</button>
         </div>
       </div>
       <div class="tl-scroll">

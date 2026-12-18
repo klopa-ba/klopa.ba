@@ -1,4 +1,4 @@
-/* klopa.ba Floor Engine — layout editor (sections, tables, objects) */
+/* KLOPA floor plan — layout editor (sections, tables, objects) */
 window.FE = window.FE || {};
 
 FE.editor = {
@@ -233,9 +233,9 @@ FE.editor = {
   /* ---------- floors ---------- */
   floorNameDialog(title, value, save) {
     const dialog = FE.dialogs.open(`<form class="dlg-body">
-      <label class="field"><span>${title}</span><input name="floorName" required maxlength="80" value="${FE.esc(value)}"></label>
-      <div class="dlg-foot"><button type="button" class="btn" data-cancel>${FE.t('cancel')}</button>
-      <button type="submit" class="btn primary">${FE.t('save')}</button></div></form>`);
+      <label class="fe-field"><span>${title}</span><input name="floorName" required maxlength="80" value="${FE.esc(value)}"></label>
+      <div class="dlg-foot"><button type="button" class="fe-btn" data-cancel>${FE.t('cancel')}</button>
+      <button type="submit" class="fe-btn primary">${FE.t('save')}</button></div></form>`);
     dialog.querySelector('[data-cancel]').onclick = () => FE.dialogs.close();
     dialog.querySelector('form').onsubmit = event => {
       event.preventDefault();
@@ -265,8 +265,8 @@ FE.editor = {
     const st = FE.store;
     const canDelete = st.data.floors.length > 1;
     const dialog = FE.dialogs.open(`<div class="dlg-body"><p>${FE.t(canDelete?'confirmDeleteFloor':'cantDeleteLastFloor')}</p>
-      <div class="dlg-foot"><button class="btn" data-cancel>${FE.t('cancel')}</button>
-      ${canDelete?`<button class="btn danger" data-delete>${FE.t('delete')}</button>`:''}</div></div>`);
+      <div class="dlg-foot"><button type="button" class="fe-btn" data-cancel>${FE.t('cancel')}</button>
+      ${canDelete?`<button type="button" class="fe-btn danger" data-delete>${FE.t('delete')}</button>`:''}</div></div>`);
     dialog.querySelector('[data-cancel]').onclick = () => FE.dialogs.close();
     if (!canDelete) return;
     dialog.querySelector('[data-delete]').onclick = () => {
@@ -288,8 +288,8 @@ FE.editor = {
     if (!item) {
       const f = st.floor();
       el.innerHTML = `
-        <div class="panel-head"><h3>${t('properties')}</h3></div>
-        <p class="muted">${t('editHelp')}</p>
+        <div class="fe-panel-head"><h3>${t('properties')}</h3></div>
+        <p class="fe-muted">${t('editHelp')}</p>
         <div class="stat-row">
           <div class="stat"><b>${f.sections.length}</b><span>${t('sections')}</span></div>
           <div class="stat"><b>${f.tables.length}</b><span>${t('tables')}</span></div>
@@ -297,48 +297,48 @@ FE.editor = {
         </div>
         <h4>${t('floors')} — ${FE.esc(f.name)}</h4>
         <div class="btn-col">
-          <button class="btn" data-act="renameFloor">✎ ${t('renameFloor')}</button>
-          <button class="btn" data-act="addFloor">＋ ${t('addFloor')}</button>
-          <button class="btn danger" data-act="deleteFloor">🗑 ${t('deleteFloor')}</button>
+          <button type="button" class="fe-btn" data-act="renameFloor">✎ ${t('renameFloor')}</button>
+          <button type="button" class="fe-btn" data-act="addFloor">＋ ${t('addFloor')}</button>
+          <button type="button" class="fe-btn danger" data-act="deleteFloor">🗑 ${t('deleteFloor')}</button>
         </div>`;
       el.querySelector('[data-act=renameFloor]').onclick = () => this.renameFloor();
       el.querySelector('[data-act=addFloor]').onclick = () => this.addFloor();
       el.querySelector('[data-act=deleteFloor]').onclick = () => this.deleteFloor();
       return;
     }
-    const num = (k, label, v, step) => `<label class="field"><span>${label}</span><input type="number" data-k="${k}" value="${Math.round(v)}" step="${step || 1}"></label>`;
+    const num = (k, label, v, step) => `<label class="fe-field"><span>${label}</span><input type="number" data-k="${k}" value="${Math.round(v)}" step="${step || 1}"></label>`;
     let html = '';
     if (sel.kind === 'table') {
       html = `
-        <div class="panel-head"><h3>${t('table')} ${FE.esc(item.num)}</h3></div>
-        <label class="field"><span>${t('number')}</span><input type="text" data-k="num" value="${FE.esc(item.num)}" maxlength="6"></label>
-        <div class="field"><span>${t('seats')}</span>
-          <div class="stepper"><button class="btn icon" data-step="-1">−</button><b data-seats>${item.seats}</b><button class="btn icon" data-step="1">＋</button></div></div>
-        <div class="field"><span>${t('shape')}</span>
-          <div class="seg">${['square', 'rect', 'round'].map(s => `<button class="${item.shape === s ? 'on' : ''}" data-shape="${s}">${t('shape_' + s)}</button>`).join('')}</div></div>
+        <div class="fe-panel-head"><h3>${t('table')} ${FE.esc(item.num)}</h3></div>
+        <label class="fe-field"><span>${t('number')}</span><input type="text" data-k="num" value="${FE.esc(item.num)}" maxlength="6"></label>
+        <div class="fe-field"><span>${t('seats')}</span>
+          <div class="fe-stepper"><button type="button" class="fe-btn icon" data-step="-1">−</button><b data-seats>${item.seats}</b><button type="button" class="fe-btn icon" data-step="1">＋</button></div></div>
+        <div class="fe-field"><span>${t('shape')}</span>
+          <div class="seg">${['square', 'rect', 'round'].map(s => `<button type="button" class="${item.shape === s ? 'on' : ''}" data-shape="${s}">${t('shape_' + s)}</button>`).join('')}</div></div>
         <div class="grid2">${num('w', t('width'), item.w, 10)}${num('h', t('height'), item.h, 10)}</div>
         ${num('rot', t('rotation') + ' °', item.rot || 0, 15)}
-        <label class="check"><input type="checkbox" data-k="reservable" ${item.reservable !== false ? 'checked' : ''}> ${t('reservable')}</label>`;
+        <label class="fe-check"><input type="checkbox" data-k="reservable" ${item.reservable !== false ? 'checked' : ''}> ${t('reservable')}</label>`;
     } else if (sel.kind === 'section') {
       html = `
-        <div class="panel-head"><h3>${t('section')}</h3></div>
-        <label class="field"><span>${t('name')}</span><input type="text" data-k="name" value="${FE.esc(item.name)}"></label>
-        <div class="field"><span>${t('color')}</span>
-          <div class="swatches">${FE.SECTION_COLORS.map(c => `<button class="sw ${item.color === c ? 'on' : ''}" data-color="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div></div>
-        <p class="muted small">${t('points')}: ${item.points.length}. ${FE.store.data.settings.lang === 'bs' ? 'Povucite ● na sredini ivice da dodate tačku, dupli klik na tačku da je uklonite.' : 'Drag the ● in the middle of an edge to add a point, double-click a point to remove it.'}</p>
-        <div class="btn-row"><button class="btn" data-act="back">↓ ${t('sendBack')}</button><button class="btn" data-act="front">↑ ${t('bringFront')}</button></div>`;
+        <div class="fe-panel-head"><h3>${t('section')}</h3></div>
+        <label class="fe-field"><span>${t('name')}</span><input type="text" data-k="name" value="${FE.esc(item.name)}"></label>
+        <div class="fe-field"><span>${t('color')}</span>
+          <div class="fe-swatches">${FE.SECTION_COLORS.map(c => `<button type="button" class="sw ${item.color === c ? 'on' : ''}" data-color="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div></div>
+        <p class="fe-muted small">${t('points')}: ${item.points.length}. ${t('pointsHelp')}</p>
+        <div class="btn-row"><button type="button" class="fe-btn" data-act="back">↓ ${t('sendBack')}</button><button type="button" class="fe-btn" data-act="front">↑ ${t('bringFront')}</button></div>`;
     } else {
       html = `
-        <div class="panel-head"><h3>${t('object')}</h3></div>
-        <label class="field"><span>${t('type')}</span><select data-k="type">${['wall', 'door', 'window', 'bar', 'plant', 'text'].map(o => `<option value="${o}" ${item.type === o ? 'selected' : ''}>${t('obj_' + o)}</option>`).join('')}</select></label>
-        <label class="field"><span>${t('label')}</span><input type="text" data-k="label" value="${FE.esc(item.label || '')}"></label>
+        <div class="fe-panel-head"><h3>${t('object')}</h3></div>
+        <label class="fe-field"><span>${t('type')}</span><select data-k="type">${['wall', 'door', 'window', 'bar', 'plant', 'text'].map(o => `<option value="${o}" ${item.type === o ? 'selected' : ''}>${t('obj_' + o)}</option>`).join('')}</select></label>
+        <label class="fe-field"><span>${t('label')}</span><input type="text" data-k="label" value="${FE.esc(item.label || '')}"></label>
         <div class="grid2">${num('w', t('width'), item.w, 10)}${num('h', t('height'), item.h, 2)}</div>
         ${num('rot', t('rotation') + ' °', item.rot || 0, 15)}
-        <div class="btn-row"><button class="btn" data-act="back">↓ ${t('sendBack')}</button><button class="btn" data-act="front">↑ ${t('bringFront')}</button></div>`;
+        <div class="btn-row"><button type="button" class="fe-btn" data-act="back">↓ ${t('sendBack')}</button><button type="button" class="fe-btn" data-act="front">↑ ${t('bringFront')}</button></div>`;
     }
     html += `<div class="btn-row end">
-      <button class="btn" data-act="dup">⧉ ${t('duplicate')}</button>
-      <button class="btn danger" data-act="del">🗑 ${t('delete')}</button></div>`;
+      <button type="button" class="fe-btn" data-act="dup">⧉ ${t('duplicate')}</button>
+      <button type="button" class="fe-btn danger" data-act="del">🗑 ${t('delete')}</button></div>`;
     el.innerHTML = html;
 
     const set = (fn) => { st.checkpoint(); fn(); st.changed(); };

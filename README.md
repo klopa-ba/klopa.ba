@@ -45,9 +45,9 @@ Every venue has one profile at `index.html?venue=ID`. Existing links ending in `
 
 ### Demonstrate the reservation calendar
 
-Open **Business → Reservations → Reservation tables** to edit the floor plan directly. It starts with the shop’s existing tables. Add floors and sections, drag and resize tables, and add fixtures. Watch the save result in the editor toolbar. To bring in a plan created in the standalone Floor Engine, export its JSON and import it through the gear menu. Tables with matching numbers keep their KLOPA IDs and QR codes. The saved geometry appears in the calendar and customer picker.
+Pizzeria Roma starts with a drawn floor plan: Sala with the sections Prozor, Glavna sala, Privatna sala and Bar (22 tables), and Bašta (4 tables). Eight tables already have guests, so **Live** shows the number of guests and the filled seats at each table. Open **Business → Reservations → Reservation tables** to edit the floor plan directly. It starts with the shop’s existing tables. Add floors and sections, drag and resize tables, and add fixtures. Watch the save result in the editor toolbar. The gear button opens the floor plan settings: sitting time, the “next” label, grid size, and JSON import and export of the plan. Tables with matching numbers keep their KLOPA IDs and QR codes. The saved geometry appears in the calendar and customer picker.
 
-In **Calendar**, choose a day. Use **Timeline** to see bookings and blocked times by table. Tap a free slot to open the Floor Engine reservation form or tap a bar to review or edit a booking. Drag a bar to reschedule or reassign a booking. Drag the right edge to change its duration. KLOPA checks hours, capacity and existing reservations before saving. Open the **Live** tab to see table status, start a reservation, seat arrivals or walk-ins, move guests and free tables.
+In **Calendar**, choose a day. Use **Timeline** to see bookings and blocked times by table. Tap a free slot to open the reservation form or tap a bar to review or edit a booking. Drag a bar to reschedule or reassign a booking. Drag the right edge to change its duration. KLOPA checks hours, capacity and existing reservations before saving. Open the **Live** tab to see table status, start a reservation, seat arrivals or walk-ins, move guests and free tables.
 
 On the customer profile, select a time and pick one or more available tables on the saved plan. Specific table requests go to the shop for review. In **List → New requests**, staff can confirm the requested assignment or choose different tables. Brzi Griz has sample tables and works without QR ordering.
 
@@ -254,6 +254,7 @@ css/
   changelog.css         Timeline of the change log
   loyalty.css           Loyalty cards, activity log, PIN fields, Admin marketing
   plans.css             Packages, invoices, venue page in Admin, languages, daily offer
+  floor.css             Floor plan in Reservations and the guest's table pick; every rule stays inside .fe-root
 img/                    Logo and app icon
 js/
   data/
@@ -281,6 +282,7 @@ js/
     marketing.js        Paid places and campaigns, favourite alerts, checks against free advertising
     setup.js            Service choices, pricing and seven demo profiles
     modules.js          Modules that can be switched off, rules for reservations
+    floor-engine.js     KLOPA side of the floor plan: turns tables and bookings into plan data, checks every change
     plans.js            Services, packages, invoices, visit counters, venue history
     services.js         Daily offer, menu languages, result of promotion
     ui.js               Shared interface parts
@@ -288,6 +290,16 @@ js/
   customer/             services.js, signin.js, addresses.js, browse.js, ordering.js, dinein.js, booking.js, account.js, extras.js
   business/             services.js, operations.js, orders.js, entry.js, history.js, tables.js, menu.js, delivery.js, offers.js, marketing.js, messages.js, reports.js, loyalty.js, manage.js, reservations.js, billing.js, extras.js, modules.js
   admin/                dashboard.js, shops.js, invoices.js, manage.js, marketing.js, catalog.js
+  floor/                The floor plan, part of the page (no frame). Texts are the fe.* keys in texts.js
+    state.js            Plan data, undo and redo
+    logic.js            Seats around tables, sections, table status, overlapping bookings
+    render.js           Draws the plan; drag, zoom, pinch, fit to screen
+    editor.js           Sections, tables, walls, doors, windows, bar, plants, labels; floors; shortcuts
+    live.js             Live floor: seat guests, walk-ins, move guests, no-shows, day overview
+    timeline.js         Bookings per table; drag to move, drag the edge to change the length
+    dialogs.js          Reservation form
+    app.js              Toolbars, modes, time slider
+    bridge.js           Puts the plan into the page after every render and talks to floor-engine.js
   app.js                Navigation, events and start-up
 ```
 

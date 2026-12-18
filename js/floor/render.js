@@ -1,4 +1,4 @@
-/* klopa.ba Floor Engine — SVG canvas: pan/zoom + drawing the floor */
+/* KLOPA floor plan — SVG canvas: pan/zoom + drawing the floor */
 window.FE = window.FE || {};
 
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -37,7 +37,7 @@ FE.canvas = {
       const f = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015));
       this.zoomAt(f, e.clientX, e.clientY);
     }, { passive: false });
-    window.addEventListener('resize', () => this.applyView());
+    if (!this.wired) { this.wired = true; window.addEventListener('resize', () => { if (this.svg.isConnected) this.applyView(); }); }
   },
 
   /* ----- coordinates ----- */
@@ -48,7 +48,7 @@ FE.canvas = {
   applyView() {
     const v = this.view;
     this.world.setAttribute('transform', `translate(${v.x},${v.y}) scale(${v.k})`);
-    const z = document.getElementById('zoomLabel');
+    const z = FE.el('zoomLabel');
     if (z) z.textContent = Math.round(v.k * 100) + '%';
   },
   zoomAt(f, cx, cy) {
@@ -236,7 +236,7 @@ FE.canvas = {
     const cls = ['tbl', 'st-' + state, selected ? 'selected' : '', moveSrc ? 'move-src' : '', status && (status.late || status.overdue) ? 'warn' : '', t.reservable === false ? 'not-res' : ''].join(' ');
     const g = this.el('g', { class: cls, 'data-kind': 'table', 'data-id': t.id, transform: `translate(${t.x},${t.y})` }, parent);
     const r = this.el('g', { transform: `rotate(${t.rot || 0})` }, g);
-    const guests = status && status.state === 'occupied' && status.current ? status.current.guests : 0;
+    const guests = status && status.current && ['occupied', 'reserved'].includes(status.state) ? status.current.guests : 0;
     FE.seatPositions(t).forEach((p, i) => this.el('circle', { cx: p[0], cy: p[1], r: 6.5, class: 'seat' + (i < guests ? ' on' : '') }, r));
     if (t.shape === 'round') this.el('ellipse', { cx: 0, cy: 0, rx: t.w / 2, ry: t.h / 2, class: 'tbl-shape' }, r);
     else this.el('rect', { x: -t.w / 2, y: -t.h / 2, width: t.w, height: t.h, rx: Math.min(12, t.w / 6, t.h / 6), class: 'tbl-shape' }, r);
@@ -265,7 +265,7 @@ FE.canvas = {
       const bx = t.shape === 'round' ? e.hx * 0.72 : e.hx - 2, by = t.shape === 'round' ? -e.hy * 0.72 : -e.hy + 2;
       const b = this.el('g', { class: 'badge', transform: `translate(${bx},${by})` }, g);
       this.el('circle', { r: 13 }, b);
-      if (state === 'occupied' && guests) {
+      if (guests) {
         const gt = this.el('text', { y: 4.5, 'text-anchor': 'middle', class: 'badge-txt' }, b); gt.textContent = guests;
       } else this.el('use', { href: '#fe-guest', x: -8, y: -8, width: 16, height: 16 }, b);
     }

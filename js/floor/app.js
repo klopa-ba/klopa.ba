@@ -1,4 +1,4 @@
-/* klopa.ba Floor Engine — app shell: top bar, mode switching, wiring */
+/* KLOPA floor plan — shell: toolbars, modes and wiring. The page around it is in js/floor/bridge.js. */
 window.FE = window.FE || {};
 
 FE.ICONS = {
@@ -27,22 +27,23 @@ FE.icon = (n) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="curren
 FE.app = {
   init() {
     FE.store.init();
-    FE.canvas.init(document.getElementById('floor'));
-    FE.timeline.init(document.getElementById('timelineView'));
-    FE.store.on((what) => this.onChange(what));
-
-    document.addEventListener('keydown', (e) => {
-      if (document.getElementById('dlg').open) return;
-      if (FE.store.ui.mode === 'edit') FE.editor.onKey(e);
-      else if (e.key === 'Escape' && FE.store.ui.moveFrom) FE.live.cancelMove();
-    });
-    // keep clock-driven views fresh
-    setInterval(() => {
-      const ui = FE.store.ui;
-      if (ui.mode !== 'edit' && ui.viewMin == null && !FE.timeline._dragging) this.onChange('tick');
-    }, 30000);
-    document.addEventListener('fullscreenchange', () => setTimeout(() => FE.canvas.fit(), 60));
-
+    FE.canvas.init(FE.el('floor'));
+    FE.timeline.init(FE.el('timelineView'));
+    if (!this.wired) { // once per page: the floor plan is mounted again after every page render
+      this.wired = true;
+      FE.store.on((what) => this.onChange(what));
+      document.addEventListener('keydown', (e) => {
+        if (!FE.root?.isConnected || FE.el('dlg').open || document.querySelector('#modal[open]')) return;
+        if (FE.store.ui.mode === 'edit') FE.editor.onKey(e);
+        else if (e.key === 'Escape' && FE.store.ui.moveFrom) FE.live.cancelMove();
+      });
+      // keep clock-driven views fresh
+      setInterval(() => {
+        const ui = FE.store.ui;
+        if (FE.root?.isConnected && ui.mode !== 'edit' && ui.viewMin == null && !FE.timeline._dragging) this.onChange('tick');
+      }, 30000);
+      document.addEventListener('fullscreenchange', () => setTimeout(() => FE.root?.isConnected && FE.canvas.fit(), 60));
+    }
     this.setMode(FE.store.ui.mode, true);
   },
 
@@ -52,7 +53,7 @@ FE.app = {
     ui.selection = null; ui.moveFrom = null;
     FE.editor.poly = null; FE.canvas.preview = null; ui.tool = 'select';
     FE.canvas.handler = mode === 'edit' ? FE.editor : FE.live;
-    document.body.dataset.mode = mode;
+    FE.root.dataset.mode = mode;
     FE.store.save();
     this.renderChrome();
     this.renderMain(true);
@@ -60,7 +61,7 @@ FE.app = {
   },
 
   onChange(what) {
-    if (what === 'panel-live') { if (FE.store.ui.mode === 'edit') FE.editor.refreshPanelLive(document.getElementById('panel')); return; }
+    if (what === 'panel-live') { if (FE.store.ui.mode === 'edit') FE.editor.refreshPanelLive(FE.el('panel')); return; }
     this.renderChrome();
     this.renderMain(what === 'floor');
     if (what === 'selection' || what === 'floor') this.keepSelectionVisible();
@@ -84,8 +85,8 @@ FE.app = {
   renderMain(floorChanged) {
     const ui = FE.store.ui;
     const isTl = ui.mode === 'timeline';
-    document.getElementById('stage').hidden = isTl;
-    document.getElementById('timelineView').hidden = !isTl;
+    FE.el('stage').hidden = isTl;
+    FE.el('timelineView').hidden = !isTl;
     if (isTl) FE.timeline.render();
     else {
       FE.canvas.render();
@@ -95,32 +96,23 @@ FE.app = {
   },
 
   renderPanel() {
-    const el = document.getElementById('panel');
+    const el = FE.el('panel');
     const mode = FE.store.ui.mode;
     if (mode === 'edit') FE.editor.renderPanel(el);
     else if (mode === 'live') FE.live.renderPanel(el);
     else el.innerHTML = '';
     const hasSel = !!FE.store.ui.selection || !!FE.store.ui.moveFrom;
-    if (hasSel && !this._hadSel) document.body.classList.add('sheet-open');      // phone: open the sheet when something is picked
-    if (!hasSel && this._hadSel) document.body.classList.remove('sheet-open');
+    if (hasSel && !this._hadSel) FE.root.classList.add('sheet-open');      // phone: open the sheet when something is picked
+    if (!hasSel && this._hadSel) FE.root.classList.remove('sheet-open');
     this._hadSel = hasSel;
   },
 
   renderChrome() {
-    const st = FE.store, ui = st.ui, s = st.data.settings, t = FE.t;
-    document.documentElement.lang = s.lang;
-    document.title = 'klopa.ba · ' + t('appName');
-    document.getElementById('venue').textContent = s.venueName;
-
-    // modes
-    const modes = document.getElementById('modeSeg');
-    modes.innerHTML = ['edit', 'live', 'timeline'].map(m => `<button class="${ui.mode === m ? 'on' : ''}" data-mode="${m}">${t('mode_' + m)}</button>`).join('');
-    modes.querySelectorAll('button').forEach(b => b.onclick = () => this.setMode(b.dataset.mode));
-
+    const st = FE.store, ui = st.ui, t = FE.t;
     // date
-    const dateCtl = document.getElementById('dateCtl');
+    const dateCtl = FE.el('dateCtl');
     dateCtl.hidden = ui.mode === 'edit';
-    const di = document.getElementById('dateInput');
+    const di = FE.el('dateInput');
     di.value = ui.viewDate;
     di.onchange = () => { if (di.value) { ui.viewDate = di.value; ui.viewMin = null; ui.selection = null; st.emit('date'); } };
     dateCtl.querySelectorAll('[data-day]').forEach(b => b.onclick = () => {
@@ -128,24 +120,20 @@ FE.app = {
       ui.viewDate = d.getFullYear() + '-' + FE.pad(d.getMonth() + 1) + '-' + FE.pad(d.getDate());
       ui.viewMin = null; ui.selection = null; st.emit('date');
     });
-    const todayBtn = document.getElementById('todayBtn');
+    const todayBtn = FE.el('todayBtn');
     todayBtn.textContent = t('today');
     todayBtn.hidden = ui.viewDate === FE.todayStr();
     todayBtn.onclick = () => { ui.viewDate = FE.todayStr(); ui.viewMin = null; st.emit('date'); };
 
-    // language + settings
-    document.querySelectorAll('[data-lang]').forEach(b => {
-      b.classList.toggle('on', b.dataset.lang === s.lang);
-      b.onclick = () => { s.lang = b.dataset.lang; st.changed('lang'); };
-    });
-    const sb = document.getElementById('settingsBtn');
+    // settings
+    const sb = FE.el('settingsBtn');
     sb.innerHTML = FE.icon('gear'); sb.title = t('settings');
-    sb.onclick = () => FE.dialogs.settings();
+    sb.onclick = () => FE.settings();
 
     // floors
-    const ft = document.getElementById('floorTabs');
-    ft.innerHTML = st.data.floors.map(f => `<button class="${f.id === ui.floorId ? 'on' : ''}" data-floor="${f.id}">${FE.esc(f.name)}</button>`).join('') +
-      (ui.mode === 'edit' ? `<button class="add" data-addfloor title="${t('addFloor')}">＋</button>` : '');
+    const ft = FE.el('floorTabs');
+    ft.innerHTML = st.data.floors.map(f => `<button type="button" class="${f.id === ui.floorId ? 'on' : ''}" data-floor="${f.id}">${FE.esc(f.name)}</button>`).join('') +
+      (ui.mode === 'edit' ? `<button type="button" class="add" data-addfloor title="${t('addFloor')}">＋</button>` : '');
     ft.querySelectorAll('[data-floor]').forEach(b => b.onclick = () => {
       if (ui.floorId === b.dataset.floor) return;
       ui.floorId = b.dataset.floor; ui.selection = null; ui.moveFrom = null; FE.editor.poly = null; FE.canvas.preview = null;
@@ -158,7 +146,7 @@ FE.app = {
     this.renderViewCtl();
 
     // hint
-    const hint = document.getElementById('hint');
+    const hint = FE.el('hint');
     let h = '';
     if (ui.mode === 'edit' && ui.tool === 'rect') h = t('rectHint');
     if (ui.mode === 'edit' && ui.tool === 'poly') h = t('polyHint');
@@ -168,10 +156,10 @@ FE.app = {
 
   renderEditTools() {
     const ui = FE.store.ui, t = FE.t;
-    const el = document.getElementById('editTools');
+    const el = FE.el('editTools');
     el.hidden = ui.mode !== 'edit';
     if (el.hidden) return;
-    const tb = (attrs, icon, label, on) => `<button class="tool ${on ? 'on' : ''}" ${attrs} title="${label}">${FE.icon(icon)}<span>${label}</span></button>`;
+    const tb = (attrs, icon, label, on) => `<button type="button" class="tool ${on ? 'on' : ''}" ${attrs} title="${label}">${FE.icon(icon)}<span>${label}</span></button>`;
     el.innerHTML = `
       <div class="tool-group">
         ${tb('data-tool="select"', 'select', t('tool_select'), ui.tool === 'select')}
@@ -201,7 +189,7 @@ FE.app = {
 
   renderTimeTools() {
     const st = FE.store, ui = st.ui, t = FE.t;
-    const el = document.getElementById('timeTools');
+    const el = FE.el('timeTools');
     el.hidden = ui.mode === 'edit';
     if (el.hidden) return;
     const { from, to } = FE.openRange();
@@ -217,9 +205,9 @@ FE.app = {
       <div class="time-ctl">
         <span class="time-val ${following ? 'live' : ''}">${following && isFinite(FE.refNow(ui.viewDate)) ? '● ' : ''}${FE.hm(T)}</span>
         <input type="range" min="${from}" max="${to}" step="5" value="${FE.clamp(T, from, to)}" aria-label="${t('time')}">
-        <button class="btn sm ${following ? 'hidden' : ''}" data-now>${t('now')}</button>
+        <button type="button" class="fe-btn sm ${following ? 'hidden' : ''}" data-now>${t('now')}</button>
       </div>
-      <div class="legend">
+      <div class="fe-legend">
         <span class="lg st-free"><i></i>${t('st_free')}</span>
         <span class="lg st-reserved"><i></i>${t('st_reserved')}</span>
         <span class="lg st-occupied"><i></i>${t('st_occupied')}</span>
@@ -237,23 +225,22 @@ FE.app = {
 
   renderViewCtl() {
     const t = FE.t;
-    const el = document.getElementById('viewCtl');
+    const el = FE.el('viewCtl');
     el.innerHTML = `
-      <button class="btn icon" data-v="out" title="${t('zoomOut')}">−</button>
-      <span id="zoomLabel" class="zoom-label">${Math.round(FE.canvas.view.k * 100)}%</span>
-      <button class="btn icon" data-v="in" title="${t('zoomIn')}">＋</button>
-      <button class="btn" data-v="fit" title="${t('fit')}">${FE.icon('fit')}<span class="hide-sm">${t('fit')}</span></button>
-      <button class="btn" data-v="actual" title="${t('actualSize')}">${FE.icon('actual')}<span class="hide-sm">${t('actualSize')}</span></button>
-      <button class="btn icon" data-v="full" title="${t('fullscreen')}">${FE.icon('full')}</button>`;
+      <button type="button" class="fe-btn icon" data-v="out" title="${t('zoomOut')}">−</button>
+      <span id="fe-zoomLabel" class="zoom-label">${Math.round(FE.canvas.view.k * 100)}%</span>
+      <button type="button" class="fe-btn icon" data-v="in" title="${t('zoomIn')}">＋</button>
+      <button type="button" class="fe-btn" data-v="fit" title="${t('fit')}">${FE.icon('fit')}<span class="hide-sm">${t('fit')}</span></button>
+      <button type="button" class="fe-btn" data-v="actual" title="${t('actualSize')}">${FE.icon('actual')}<span class="hide-sm">${t('actualSize')}</span></button>
+      <button type="button" class="fe-btn icon" data-v="full" title="${t('fullscreen')}">${FE.icon('full')}</button>`;
     el.querySelector('[data-v=out]').onclick = () => FE.canvas.zoomCenter(1 / 1.2);
     el.querySelector('[data-v=in]').onclick = () => FE.canvas.zoomCenter(1.2);
     el.querySelector('[data-v=fit]').onclick = () => FE.canvas.fit();
     el.querySelector('[data-v=actual]').onclick = () => FE.canvas.actualSize();
     el.querySelector('[data-v=full]').onclick = () => {
       if (document.fullscreenElement) document.exitFullscreen();
-      else (document.documentElement.requestFullscreen || function () {}).call(document.documentElement);
+      else FE.root.requestFullscreen?.();
     };
   }
 };
 
-document.addEventListener('DOMContentLoaded', () => FE.app.init());

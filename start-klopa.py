@@ -28,16 +28,15 @@ class DemoHandler(SimpleHTTPRequestHandler):
             Path("."), Path("index.html")
         )
         is_asset = relative.parts and relative.parts[0] in ("css", "img", "js") and target.is_file()
-        engine = Path("klopa-floor-engine")
-        is_floor_engine = target.is_file() and (
-            relative == engine / "index.html"
-            or relative.is_relative_to(engine / "css")
-            or relative.is_relative_to(engine / "js")
-        )
-        if not (is_page or is_asset or is_floor_engine):
+        if not (is_page or is_asset):
             self.send_error(404)
             return None
         return super().send_head()
+
+    def end_headers(self):
+        # Always the newest files: after a change, a normal reload shows it.
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
 
 
 def main():

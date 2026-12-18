@@ -1,4 +1,4 @@
-/* klopa.ba Floor Engine — geometry + table status logic (no DOM here) */
+/* KLOPA floor plan — geometry + table status logic (no DOM here) */
 window.FE = window.FE || {};
 
 /* ---------- geometry ---------- */

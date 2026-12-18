@@ -6,6 +6,26 @@
    area: customer | business | admin | demo      kind: new | change | fix | remove
    link (optional): the page that shows the change, for example '#admin/marketing/positions' */
 const CHANGELOG = [
+  { date: '2026-12-18', title: 'Gosti za stolovima na tlocrtu', titleEn: 'Guests at the tables on the floor plan',
+    items: [
+      ['business','new','Na stolu se vidi broj gostiju, a obojena mjesta pokazuju koliko ljudi sjedi ili dolazi.','Each table shows the number of guests, and coloured seats show how many people sit there or are coming.','#business/reservations'],
+      ['business','change','Zauzeti stolovi imaju jaču plavu boju.','Occupied tables have a stronger blue.','#business/reservations'],
+      ['business','new','Uživo: kad dođe vrijeme rezervacije, sto i Pregled dana nude „Posjedni goste“ i „Nisu došli“, a sto sa gostima „Oslobodi sto“. Dugmad rade i kad pomjerite klizač vremena.','Live: when a booking’s time comes, the table and the day overview offer “Seat guests” and “No-show”, and a table with guests offers “Free table”. The buttons also work after you move the time slider.','#business/reservations'],
+      ['business','change','Prije vremena rezervacije „Nisu došli“ je sivo i piše od kada se može označiti.','Before the booking time, “No-show” is grey and says from when it can be marked.','#business/reservations'],
+      ['business','new','Kad pomjerite klizač vremena, sto pokazuje da gledate drugo vrijeme i dugme „Sada“.','When you move the time slider, the table shows that you are looking at another time, with a “Now” button.','#business/reservations'],
+      ['demo','fix','Start Klopa.cmd uvijek daje najnovije datoteke, pa obično osvježavanje pokazuje izmjene.','Start Klopa.cmd always serves the newest files, so a normal reload shows changes.'],
+      ['demo','change','Pizzeria Roma: gost za stolom 7 kasni 30 minuta, da se vide „Posjedni goste“ i „Nisu došli“. Rezervacije primaju do 80 gostiju u isto vrijeme (bilo je 24).','Pizzeria Roma: the guest for table 7 is 30 minutes late, to show “Seat guests” and “No-show”. Reservations take up to 80 guests at the same time (was 24).','#business/reservations'],
+      ['demo','change','Pizzeria Roma ima novi tlocrt: Prozor, Glavna sala, Privatna sala i Bar sa 22 stola, zidovima, ulazom i šankom, plus Bašta sa 4 stola. Osam stolova već ima goste.','Pizzeria Roma has a new floor plan: Window, Main hall, Private room and Bar with 22 tables, walls, entrance and bar counter, plus a Garden with 4 tables. Eight tables already have guests.','#business/reservations']
+    ] },
+  { date: '2026-12-18', title: 'Tlocrt je dio Klope', titleEn: 'The floor plan is part of KLOPA',
+    items: [
+      ['business','change','Uređivač, Uživo i Kalendar rade direktno u stranici Rezervacije, bez posebnog okvira, i prate jezik Klope.','The editor, Live and Calendar run directly in the Reservations page, without a separate frame, and follow the KLOPA language.','#business/reservations'],
+      ['business','new','Dugme postavki tlocrta: trajanje rezervacije, oznaka „sljedeća“, veličina mreže, uvoz i izvoz tlocrta.','Floor plan settings button: booking length, the “next” label, grid size, plan import and export.','#business/reservations'],
+      ['business','fix','Gosti označeni kao „sjede“ prije više dana više se ne prikazuju sa 00:00–00:01 i „prekoračeno“.','Guests marked as seated days ago no longer show 00:00–00:01 and “overdue”.','#business/reservations'],
+      ['demo','fix','Demo se ponovo otvara u novom pregledniku. Prije je stranica ostajala prazna.','The demo opens again in a new browser. Before, the page stayed blank.'],
+      ['customer','fix','Izbor stola u obrascu rezervacije zauzima punu širinu.','The table pick in the booking form uses the full width.'],
+      ['business','remove','Uklonjeni su zasebna mapa klopa-floor-engine, njen demo i odvojeni gornji red sa jezikom i načinima rada; to sada rade kartice i jezik Klope.','Removed the separate klopa-floor-engine folder, its demo and its own top bar with language and modes; KLOPA tabs and language do this now.']
+    ] },
   { date: '2026-12-18', title: 'Povezan uređivač, pregled uživo i kalendar', titleEn: 'Connected floor editor, live view and calendar',
     items: [
       ['business','fix','Izmjene tlocrta se spremaju automatski, a poruka prikazuje rezultat spremanja.','Floor changes save automatically and the editor shows the result.','#business/reservations'],

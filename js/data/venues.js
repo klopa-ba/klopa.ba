@@ -111,7 +111,7 @@ const VENUE_SEED = [
    loyalty: [visits to a reward, minimum bill KM, 'amount' | 'percent' | 'dish', value or dish id, where stamps are earned, where the reward is used]
             places: 'venue' (default) | 'online' | 'both' */
 const DINE_SEED = {
-  'pizzeria-roma': { perDay: 10, areas: [['Sala', 8, 4], ['Bašta', 4, 4]], loyalty: [8, 10, 'amount', 10] },
+  'pizzeria-roma': { perDay: 10, areas: [['Sala', 5, 2], ['Sala', 8, 4], ['Sala', 1, 10], ['Sala', 2, 6], ['Sala', 6, 4], ['Bašta', 4, 4]], loyalty: [8, 10, 'amount', 10] },
   'soni-han': { perDay: 4, areas: [['Sala', 10, 4]], loyalty: [10, 8, 'dish', 'cevapi'] },
   'kafe-panonika': { perDay: 3, areas: [['Sala', 6, 2], ['Terasa', 6, 4]], loyalty: [6, 5, 'dish', 'cheesecake', 'both'] },
   'kod-nane': { perDay: 3, areas: [['Sala', 8, 4]], loyalty: [8, 10, 'percent', 20, 'both', 'venue'] },
@@ -120,7 +120,7 @@ const DINE_SEED = {
   'vrbas-grill': { perDay: 2, areas: [['Sala', 10, 4]] },
 };
 /** Venues that take reservations: guests at the same time, guests in one reservation, confirmed at once. */
-const BOOKING_SEED = { 'brzi-griz': [20, 8, false], 'pizzeria-roma': [24, 8, false], 'kod-nane': [20, 8, true], 'neretvanski-tanjir': [30, 12, true], 'soni-han': [16, 6, true], 'kafe-panonika': [12, 4, true] };
+const BOOKING_SEED = { 'brzi-griz': [20, 8, false], 'pizzeria-roma': [80, 8, false], 'kod-nane': [20, 8, true], 'neretvanski-tanjir': [30, 12, true], 'soni-han': [16, 6, true], 'kafe-panonika': [12, 4, true] };
 /** Modules some venues have switched off in the demo. */
 const OFF_SEED = { 'pekara-zrno': ['reports'], 'pekara-jutro': ['promotions', 'cash'] };
 /** Venues that work with three steps only: New, In progress, Completed. */

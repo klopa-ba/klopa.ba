@@ -1,4 +1,5 @@
 'use strict';
+/* KLOPA side of the floor plan (js/floor/): turns tables and reservations into the plan's data and checks every change the plan asks for. */
 
 function floorEnginePlan(v) {
   const floors = v.floorEngine ? JSON.parse(JSON.stringify(v.floorEngine)) : [];
@@ -32,12 +33,14 @@ function floorEnginePlan(v) {
     const shape = placed.get(table.id);
     if (shape) Object.assign(shape,{num:table.name,seats:table.seats,reservable:table.reservable!==false});
   }
-  return {settings:{lang:state.lang,venueName:v.name},floors,reservations:[]};
+  const extra=v.floorSettings||{};
+  return {settings:{venueName:v.name,soonMinutes:extra.soon??60,gridSize:extra.grid??10},floors,reservations:[]};
 }
 
+/** An empty box; js/floor/bridge.js draws the floor plan into it. mode: workspace (Reservations) or pick (guest booking form). */
 function floorEngineFrame(mode,v,at=null,view=null) {
-  return `<iframe class="klopa-floor-frame ${mode==='workspace'?'floor-workspace':'pick'}" src="klopa-floor-engine/index.html?embed=${mode}"
-    title="${esc(t(mode==='workspace'?'biz.reservations':'floor.title'))}"${data({'floor-mode':mode,venue:v.id,at,view})}></iframe>`;
+  return `<div class="fe-root klopa-floor-frame ${mode==='workspace'?'floor-workspace':'floor-pick'}" role="region" aria-label="${esc(t(mode==='workspace'?'biz.reservations':'floor.title'))}"
+    data-embed="${mode}"${data({'floor-mode':mode,venue:v.id,at,view})}></div>`;
 }
 
 function floorEngineDay(v,day) {
@@ -63,7 +66,8 @@ function floorEngineDay(v,day) {
   const openFrom = `${Math.floor(first/60)}:${String(first%60).padStart(2,'0')}`;
   const endMin = Math.max(closing,latest);
   const openTo = `${Math.floor(endMin/60)}:${String(endMin%60).padStart(2,'0')}`;
-  return {date,reservations,blocks,settings:{openFrom,openTo,step:BOOKING_STAFF_STEP,defaultDuration:v.booking.hold}};
+  const shown=hours?{from:hours.open,to:hours.close}:null;
+  return {date,reservations,blocks,hours:shown,settings:{openFrom,openTo,step:BOOKING_STAFF_STEP,defaultDuration:v.booking.hold}};
 }
 
 function floorEngineLayoutValid(floors) {
@@ -140,15 +144,15 @@ function importFloorEngineLayout(v,floors) {
 }
 
 const floorFrameOriginal = new WeakMap();
+/** To the floor plan in this box. Later, like a message, and with a copy of the data. */
 function tellFloorFrame(frame,type,values={}) {
-  frame.contentWindow.postMessage({floorEngine:type,...values},location.protocol==='file:'?'*':location.origin);
+  const message=structuredClone({floorEngine:type,...values});
+  queueMicrotask(()=>{ if (frame===FE.root && frame.isConnected) FE.receive(message); });
 }
-window.addEventListener('message',event=>{
-  const localFile = location.protocol==='file:';
-  if (localFile ? !['null','file://'].includes(event.origin) : event.origin!==location.origin) return;
-  const frame=$$('.klopa-floor-frame').find(el=>el.contentWindow===event.source);
-  if (!frame || frame.closest('dialog:not([open])')) return;
-  const v=Venues.get(frame.dataset.venue), mode=frame.dataset.floorMode, message=event.data;
+/** What the floor plan in this box asks for. */
+function floorHost(frame,message) {
+  if (!frame?.isConnected || frame.closest('dialog:not([open])')) return;
+  const v=Venues.get(frame.dataset.venue), mode=frame.dataset.floorMode;
   if (!v) return;
   const at=Number(frame.dataset.at), draft=mode==='pick' ? bookDraft : null;
   const send = (type, values) => tellFloorFrame(frame,type,values);
@@ -179,14 +183,14 @@ window.addEventListener('message',event=>{
     const hours=Venues.hoursOn(v,floorEngineDate(message.date));
     const from=hours?toMins(hours.open):0;
     const close=hours?toMins(hours.close):0;
-    send('booking-hours',{request:message.request,date:message.date,range:{from,to:hours && close<=from?1440:close}});
+    send('reply',{request:message.request,range:{from,to:hours && close<=from?1440:close}});
   }
   if (message?.floorEngine==='booking' && workspace) {
     Store.pull();
     const current=myVenue();
     if (current.id!==v.id || !Number.isFinite(at)) return;
     const error=handleFloorBooking(current,at,message);
-    if (message.request != null) send('booking-result',{request:message.request,error:error?t(error):''});
+    if (message.request != null) send('reply',{request:message.request,error:error?t(error):''});
     else if (error) UI.toast(t(error));
     if (!error) {
       const savedDate=message.action==='saveReservation' && message.reservation?.date;
@@ -224,7 +228,21 @@ window.addEventListener('message',event=>{
     result('');
     send('refresh',{day:floorEngineDay(current,at)});
   }
-});
+  if (message?.floorEngine==='settings' && workspace) {
+    Store.pull();
+    const current=myVenue(), reply=error=>send('reply',{request:message.request,error:error?t(error):''});
+    const hold=Number(message.hold), soon=Number(message.soon), grid=Number(message.grid);
+    if (current.id!==v.id) return reply('board.changed');
+    if (![60,90,120,150,180,240].includes(hold) || ![0,15,30,45,60,90,120].includes(soon) || ![5,10,20,25].includes(grid)) return reply('fe.settingsInvalid');
+    const backup={hold:current.booking.hold,floorSettings:current.floorSettings};
+    current.booking.hold=hold; current.floorSettings={soon,grid};
+    if (!Store.save()) { current.booking.hold=backup.hold; current.floorSettings=backup.floorSettings; return reply('store.full'); }
+    reply('');
+    send('settings-result',{settings:{defaultDuration:hold,soonMinutes:soon,gridSize:grid}});
+    send('refresh',{day:floorEngineDay(current,at)});
+    UI.toast(t('fe.settingsSaved'));
+  }
+}
 
 const floorEngineDate = date => startOfDay(new Date(date+'T12:00'));
 function validEngineDay(date) {

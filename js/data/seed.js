@@ -26,6 +26,30 @@ const newGuest = () => ({ guest: true, name: '', phone: '', city: '', address: '
 const newLoyalty = () => ({ active: false, earnIn: 'both', useIn: 'both', goal: 8, minSpend: 10, kind: 'amount', value: 10, dishId: null, needCode: true, needBill: true, dayLimit: 10 });
 /** Tables with their QR codes. Codes are fixed in the demo, so printed cards survive a reset. */
 const reservationSeedTables = [['A', 2, 2], ['A', 2, 4], ['A', 1, 8]];
+/** Floor plans drawn in Reservations → Reservation tables. Table ids follow buildTables: t1, t2, … */
+const FLOOR_SEED = {
+  'pizzeria-roma': () => {
+    const box = (x1, y1, x2, y2) => [[x1, y1], [x2, y1], [x2, y2], [x1, y2]];
+    const table = (n, shape, x, y, w, h, seats) => ({ id: 't' + n, num: String(n), shape, x, y, w, h, rot: 0, seats, reservable: true });
+    const thing = (id, type, x, y, w, h, label = '') => ({ id, type, x, y, w, h, rot: 0, label });
+    const sala = { id: 'sala', name: 'Sala', tables: [], objects: [], sections: [
+      { id: 's-window', name: 'Prozor', color: '#d946ef', points: box(80, 50, 1090, 215) },
+      { id: 's-main', name: 'Glavna sala', color: '#8b5cf6', points: box(80, 295, 895, 690) },
+      { id: 's-private', name: 'Privatna sala', color: '#65a30d', points: box(990, 295, 1425, 675) },
+      { id: 's-bar', name: 'Bar', color: '#3b82f6', points: box(1505, 85, 1895, 690) }] };
+    [160, 372, 585, 797, 1010].forEach((x, i) => sala.tables.push(table(i + 1, 'square', x, 135, 104, 104, 2)));
+    [168, 380, 592, 805].forEach((x, i) => sala.tables.push(table(i + 6, 'square', x, 385, 120, 120, 4)));
+    [168, 380, 592, 805].forEach((x, i) => sala.tables.push(table(i + 10, 'square', x, 597, 120, 120, 4)));
+    sala.tables.push(table(14, 'rect', 1199, 385, 240, 120, 10), table(15, 'rect', 1100, 590, 165, 105, 6), table(16, 'rect', 1313, 590, 165, 105, 6));
+    [[1594, 172], [1806, 172], [1594, 385], [1806, 385], [1594, 597], [1806, 597]].forEach(([x, y], i) => sala.tables.push(table(17 + i, 'round', x, y, 120, 120, 4)));
+    sala.objects.push(thing('o-window', 'window', 585, 30, 1010, 8), thing('o-bar', 'bar', 1945, 387, 44, 560, 'Šank'), thing('o-door', 'door', 940, 745, 90, 14, 'Ulaz'),
+      thing('o-wall1', 'wall', 445, 745, 890, 10), thing('o-wall2', 'wall', 1500, 745, 1030, 10), thing('o-plant', 'plant', 1465, 715, 40, 40));
+    const garden = { id: 'basta', name: 'Bašta', tables: [], sections: [{ id: 's-garden', name: 'Bašta', color: '#f97316', points: [[60, 60], [900, 60], [900, 300], [480, 300], [480, 620], [60, 620]] }],
+      objects: [thing('o-plant2', 'plant', 940, 80, 50, 50), thing('o-view', 'text', 680, 450, 160, 30, 'Pogled na grad')] };
+    [[170, 170], [380, 170], [590, 170], [790, 190]].forEach(([x, y], i) => garden.tables.push(table(23 + i, 'round', x, y, 100, 100, 4)));
+    return [sala, garden];
+  },
+};
 function buildTables(v, areas) {
   let n = 0; const rnd = seededRandom([...v.id].reduce((s, c) => s * 31 + c.charCodeAt(0) | 0, 7));
   return areas.flatMap(([area, count, seats]) => Array.from({ length: count }, () => ({ id: 't' + ++n, name: String(n), area, seats, code: Math.floor(rnd() * 36 ** 6).toString(36).padStart(6, 'k') })));
@@ -47,7 +71,7 @@ function buildVenue(v) {
     id: v.id, name: v.name, city: v.city, types: [...v.types], foods: [], cuisines: [...v.cuisines], halal: Boolean(v.halal), color: v.color, cover: v.cover, logo: v.logo, art: v.art,
     owner: v.owner, phone: v.phone, address: v.address, desc: v.desc, descEn: v.descEn,
     status: v.status || 'active', accepting: !v.closed, delivery: true, pickup: true,
-    workflow: SIMPLE_WORKFLOW.includes(v.id) ? 'simple' : 'full', dineIn: Boolean(dine), tables: buildTables(v, dine?.areas || (BOOKING_SEED[v.id] ? reservationSeedTables : [])), loyalty, staff: [['u1', v.owner, v.phone, 'owner', '1111'], ...(STAFF_SEED[v.id] || []).map(([name, phone], i) => ['u' + (i + 2), name, phone, 'waiter', String(i + 2).repeat(4)])].map(([id, name, phone, role, pin]) => ({ id, name, phone, role, pin })),
+    workflow: SIMPLE_WORKFLOW.includes(v.id) ? 'simple' : 'full', dineIn: Boolean(dine), tables: buildTables(v, dine?.areas || (BOOKING_SEED[v.id] ? reservationSeedTables : [])), ...(FLOOR_SEED[v.id] ? { floorEngine: FLOOR_SEED[v.id](), floorAreas: FLOOR_SEED[v.id]().map(floor => floor.name) } : {}), loyalty, staff: [['u1', v.owner, v.phone, 'owner', '1111'], ...(STAFF_SEED[v.id] || []).map(([name, phone], i) => ['u' + (i + 2), name, phone, 'waiter', String(i + 2).repeat(4)])].map(([id, name, phone, role, pin]) => ({ id, name, phone, role, pin })),
     prep: v.prep, limits: newLimits(),
     hours: [v.hours[2], v.hours[0], v.hours[0], v.hours[0], v.hours[0], v.hours[0], v.hours[1]].map(span), // index = Date.getDay()
     holidays: [], pos, zones, area: CityMap.rings(pos, ZONE_KM.slice(0, v.zones.length)), notice: offer.notice?.[0] || '', noticeEn: offer.notice?.[1] || '', noticeIn: 'both', sounds: newSounds(),
@@ -220,21 +244,27 @@ function buildSeed() {
     ['pizzeria-roma', 11, 'all', 'Vikend je za pizzu', 'Weekends are for pizza', 'Porodična pizza za cijelo društvo, petak do nedjelje.', 'A family pizza for everyone, Friday to Sunday.'],
   ].map(([id, days, who, title, titleEn, text, textEn], i) => { const at = now - days * DAY, to = Messages.audience(venues.find(v => v.id === id), who, { customers, orders }, at).map(c => c.id); return { id: 'm' + (i + 1), venueId: id, at, who, title, titleEn, text, textEn, code: '', to, read: to.filter(c => c !== 'c1' && rnd() < .65) }; });
 
-  // Table reservations: [venue, customer number or [name, phone], days from today, time, guests, status, note]. '' = about an hour from now.
+  // Table reservations: [venue, customer number or [name, phone], days from today, time, guests, status, note, more]. '' = about an hour from now, '-40' = 40 minutes ago.
   const bookings = [], soon = new Date(now + 75 * MIN); soon.setMinutes(soon.getMinutes() < 30 ? 30 : 60, 0, 0);
   for (const [venueId, who, days, time, guests, status, note = '', more = {}] of [
     ['pizzeria-roma', 4, 1, '19:30', 6, 'pending', 'Rođendan, donosimo tortu.'], ['pizzeria-roma', 7, 3, '20:00', 2, 'pending'],
     ['pizzeria-roma', 2, 0, '', 4, 'confirmed', 'Stolica za dijete, molimo.'], ['pizzeria-roma', ['Haris Delić', '062 555 340'], 0, '20:30', 2, 'confirmed'], ['pizzeria-roma', 5, 1, '18:00', 4, 'confirmed'], ['pizzeria-roma', 3, 2, '19:00', 3, 'confirmed'], ['pizzeria-roma', 9, 2, '19:00', 8, 'confirmed', 'Firma, jedan račun.'],
-    ['pizzeria-roma', 6, -1, '19:00', 4, 'seated'], ['pizzeria-roma', 8, -1, '20:00', 2, 'noshow'], ['pizzeria-roma', 2, -5, '18:30', 5, 'seated'], ['pizzeria-roma', 3, -8, '20:00', 2, 'cancelled', '', { by: 'guest' }],
+    ['pizzeria-roma', ['Amra Hadžić', '061 234 567'], 0, '-45', 2, 'seated', '', { tableId: 't2' }], ['pizzeria-roma', ['Kenan Mujić', ''], 0, '-30', 2, 'seated', '', { tableId: 't3' }],
+    ['pizzeria-roma', ['Selma Kovač', ''], 0, '-25', 2, 'seated', 'Godišnjica', { tableId: 't4' }], ['pizzeria-roma', ['Ena Pašić', ''], 0, '-15', 2, 'seated', '', { tableId: 't5' }],
+    ['pizzeria-roma', ['Mirza Delić', '062 444 120'], 0, '-50', 4, 'seated', '', { tableId: 't8' }], ['pizzeria-roma', ['Adnan Tufo', ''], 0, '-20', 4, 'seated', '', { tableId: 't11' }],
+    ['pizzeria-roma', ['Dino Vuković', ''], 0, '-35', 5, 'seated', '', { tableId: 't15' }], ['pizzeria-roma', ['Lejla Softić', ''], 0, '-10', 3, 'seated', '', { tableId: 't19' }],
+    ['pizzeria-roma', ['Ramiz Hodžić', '061 909 404'], 0, '-30', 2, 'confirmed', '', { tableId: 't7' }],
+    ['pizzeria-roma', 6, -1, '19:00', 4, 'done'], ['pizzeria-roma', 8, -1, '20:00', 2, 'noshow'], ['pizzeria-roma', 2, -5, '18:30', 5, 'done'], ['pizzeria-roma', 3, -8, '20:00', 2, 'cancelled', '', { by: 'guest' }],
     ['kod-nane', 0, 2, '19:00', 4, 'confirmed', 'Kraj prozora, ako može.'], ['kod-nane', 5, 1, '13:00', 2, 'confirmed'], ['neretvanski-tanjir', 6, 1, '20:00', 6, 'confirmed'],
   ]) {
-    const c = Array.isArray(who) ? null : customers[who], v = venues.find(x => x.id === venueId), [h, m] = time ? time.split(':') : [], at = time ? new Date(addDays(today, days)).setHours(h, m, 0, 0) : soon.getTime() < addDays(today, 1) - 60 * MIN ? soon.getTime() : new Date(today).setHours(19, 0, 0, 0);
+    const c = Array.isArray(who) ? null : customers[who], v = venues.find(x => x.id === venueId), [h, m] = time ? time.split(':') : [], at = time.startsWith('-') ? Math.floor((now + Number(time) * MIN) / (5 * MIN)) * 5 * MIN : time ? new Date(addDays(today, days)).setHours(h, m, 0, 0) : soon.getTime() < addDays(today, 1) - 60 * MIN ? soon.getTime() : new Date(today).setHours(19, 0, 0, 0);
     const created = status === 'pending' ? now - (25 + bookings.length * 50) * MIN : Math.min(now, at) - 2 * DAY, b = { id: 'r' + (bookings.length + 1), venueId, customerId: c?.id || null, name: c?.name || who[0], phone: c?.phone || who[1], at, guests, note, status, source: c ? 'app' : 'staff', createdAt: created, answeredAt: status === 'pending' ? 0 : created + 10 * MIN, ...more };
-    b.tableId = Bookings.pickTable(v, b, bookings); bookings.push(b);
+    if (status === 'seated') b.seatedAt = at;
+    b.tableId = b.tableId || Bookings.pickTable(v, b, bookings); bookings.push(b);
   }
 
   return {
-    version: 20, cardLog, invoices: [], invoiceNo: {}, visits: {}, log: [], planRequests: [], feedback: [], lang: 'bs', seededOn: today, nextNumber: number + 1, customerId: 'c1', guest: newGuest(), businessVenueId: 'pizzeria-roma', sound: true,
+    version: 23, cardLog, invoices: [], invoiceNo: {}, visits: {}, log: [], planRequests: [], feedback: [], lang: 'bs', seededOn: today, nextNumber: number + 1, customerId: 'c1', guest: newGuest(), businessVenueId: 'pizzeria-roma', sound: true,
     cities: CITY_SEED.map(([id, name]) => ({ id, name, active: true })),
     types: structuredClone(TYPE_SEED), foods: structuredClone(FOOD_SEED), cuisines: structuredClone(CUISINE_SEED), filters: Object.fromEntries(FILTER_IDS.map(id => [id, true])),
     venues, customers, orders, reviews, complaints, messages, bookings,
