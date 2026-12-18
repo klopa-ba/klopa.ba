@@ -6,6 +6,17 @@
    area: customer | business | admin | demo      kind: new | change | fix | remove
    link (optional): the page that shows the change, for example '#admin/marketing/positions' */
 const CHANGELOG = [
+  { date: '2026-12-18', title: 'Povezan uređivač, pregled uživo i kalendar', titleEn: 'Connected floor editor, live view and calendar',
+    items: [
+      ['business','fix','Izmjene tlocrta se spremaju automatski, a poruka prikazuje rezultat spremanja.','Floor changes save automatically and the editor shows the result.','#business/reservations'],
+      ['business','change','Uživo je dostupan u glavnom meniju rezervacija. Pregled uživo i kalendar koriste isti obrazac sa trajanjem i izborom stolova.','Live has its own Reservations tab. Live and Timeline use the same booking form with duration and table selection.','#business/reservations']
+    ] },
+  { date: '2026-12-18', title: 'Tlocrt i kalendar rezervacija', titleEn: 'Reservation floor plan and calendar',
+    items: [
+      ['business','change','Lista prikazuje današnje rezervacije, broj gostiju i nove zahtjeve za pregled.','The list shows today’s reservations, guest totals, and new requests to review.','#business/reservations'],
+      ['business','new','Kalendar uključuje vremensku liniju i stanje sale uživo. Pomjeranje rezervacija provjerava raspoloživost.','Calendar includes the timeline and live floor. Moving bookings checks availability.','#business/reservations'],
+      ['business','change','Stolovi za rezervacije otvaraju uređivač tlocrta direktno u Klopi.','Reservation tables opens the floor plan editor directly in KLOPA.','#business/reservations']
+    ] },
   { date: '2026-12-18', title: 'Uređivač tlocrta u rezervacijama', titleEn: 'Floor plan editor in Reservations',
     items: [
       ['business','new','Uredite spratove, zone, stolove i objekte u vizuelnom uređivaču. Sačuvani tlocrt se prikazuje u kalendaru.','Edit floors, sections, tables and objects visually. The saved plan appears in the calendar.','#business/reservations'],

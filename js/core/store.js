@@ -13,10 +13,10 @@ const Store = {
     if (this.freshen()) this.save(); Subs.sync();
   },
   save() {
-    this.rev = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const rev = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     // Empty fields are skipped: browsers allow about 5 MB.
-    try { localStorage.setItem(this.key, JSON.stringify(state, (key, value) => value === null && key && !/^\d+$/.test(key) ? undefined : value)); localStorage.setItem(this.revKey, this.rev); }
-    catch { UI.toast(t('store.full')); }
+    try { localStorage.setItem(this.key, JSON.stringify(state, (key, value) => value === null && key && !/^\d+$/.test(key) ? undefined : value)); localStorage.setItem(this.revKey, rev); this.rev=rev; return true; }
+    catch { UI.toast(t('store.full')); return false; }
   },
   reset() { const lang = state?.lang; state = buildSeed(); seedBusiness(); installExamples(true); if (lang) state.lang = lang; this.save(); },
 
@@ -38,7 +38,7 @@ const Store = {
       for (const list of [state.reviews, state.complaints, state.promoRequests, state.calls, state.messages, state.alerts, state.abuse]) list.forEach(x => { x.at = shift(x.at); });
       state.reviews.forEach(r => { r.repliedAt = shift(r.repliedAt); }); for (const x of [...state.complaints, ...state.promoRequests, ...state.abuse]) x.answeredAt = shift(x.answeredAt);
       for (const r of state.promoRequests) for (const k of ['from', 'to', 'pausedAt', 'stopped', 'want']) if (r[k]) r[k] = shift(r[k]);
-      for (const b of state.bookings) { b.at = shift(b.at); b.createdAt = shift(b.createdAt); b.answeredAt = shift(b.answeredAt); }
+      for (const b of state.bookings) { b.at = shift(b.at); b.createdAt = shift(b.createdAt); b.answeredAt = shift(b.answeredAt); if (b.seatedAt) b.seatedAt=shift(b.seatedAt); if (b.completedAt) b.completedAt=shift(b.completedAt); }
       state.feedFrom = shift(state.feedFrom); for (const k in state.seen) state.seen[k] = shift(state.seen[k]);
       for (const x of state.customers) x.joined = shift(x.joined);
       for (const x of state.feedback) x.at = shift(x.at);

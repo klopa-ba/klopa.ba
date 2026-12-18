@@ -50,6 +50,7 @@ const Modules = {
 /** auto = confirm at once; email, sms = how the guest is told besides the notification in the app; seats = guests with a reservation at the same time; hold = minutes a table is kept; max = guests in one reservation; lead = minutes before arrival. */
 const newBooking = (d = {}) => ({ on: false, auto: false, email: true, sms: false, seats: 20, hold: 120, max: 8, lead: 60, ...d });
 const BOOKING_DAYS = 30, BOOKING_STEP = 30;
+const BOOKING_STAFF_STEP = 15;
 const BOOKING_REASONS = ['full', 'closed', 'other'];
 const BOOKING_TONE = { pending: 'amber', confirmed: 'green', seated: 'blue', declined: 'red', cancelled: '', noshow: 'red', done: '', expired: '' };
 const Bookings = {
@@ -58,7 +59,11 @@ const Bookings = {
   /** Takes up seats: waiting for an answer, confirmed or already here. */
   holds: b => ['pending', 'confirmed', 'seated'].includes(state ? Bookings.state(b) : b.status),
   /** The status to show. A reservation nobody touched is simply over. */
-  state(b) { const over = b.at + (Venues.get(b.venueId)?.booking.hold || 120) * MIN < Date.now(); return b.status === 'pending' && b.at < Date.now() ? 'expired' : b.status === 'confirmed' && over ? 'done' : b.status; },
+  duration(v,b) { return b?.duration ?? v?.booking?.hold ?? 120; },
+  end(v,b) { return b.completedAt ?? b.at + this.duration(v,b) * MIN; },
+  occupancyStart(b) { return Math.min(b.at,b.seatedAt ?? b.at); },
+  occupancyEnd(v,b) { return Math.max(this.end(v,b), b.status==='seated' ? Date.now()+MIN : 0); },
+  state(b) { const over = this.end(Venues.get(b.venueId),b) <= Date.now(); return b.status === 'pending' && b.at < Date.now() ? 'expired' : b.status === 'confirmed' && over ? 'done' : b.status; },
   isAhead(b) { return ['pending', 'confirmed'].includes(this.state(b)); },
   ahead(v) { return this.of(v).filter(b => this.isAhead(b)); },
   waiting(v) { return this.of(v).filter(b => this.state(b) === 'pending'); },
@@ -67,18 +72,27 @@ const Bookings = {
   missed: id => id ? state.bookings.filter(b => b.customerId === id && b.status === 'noshow').length : 0,
 
   /** Other reservations that overlap with a time. */
-  around(v, at, skip = null, list = state.bookings) { return list.filter(b => b.venueId === v.id && b.id !== skip && this.holds(b) && Math.abs(b.at - at) < v.booking.hold * MIN); },
-  fits(v, at, guests, skip = null) {
-    const overlapping = this.around(v, at, skip), duration = v.booking.hold * MIN;
+  around(v, at, skip = null, list = state.bookings, duration = this.duration(v,this.get(skip))) {
+    return list.filter(b=>b.venueId===v.id && b.id!==skip && this.holds(b)
+      && this.occupancyStart(b)<at+duration*MIN && this.occupancyEnd(v,b)>at);
+  },
+  fits(v, at, guests, skip = null, duration = this.duration(v,this.get(skip))) {
+    const overlapping = this.around(v,at,skip,state.bookings,duration);
     // Load only rises at a party's start. Back-to-back parties can share seats.
-    const starts = [at, ...overlapping.filter(b => b.at > at).map(b => b.at)];
-    return starts.every(time => guests + sum(overlapping.filter(b => b.at <= time && time < b.at + duration), b => b.guests) <= v.booking.seats);
+    const starts = [at, ...overlapping.map(b=>this.occupancyStart(b)).filter(time=>time>at)];
+    return starts.every(time => guests + sum(overlapping.filter(b => this.occupancyStart(b)<=time && time<this.occupancyEnd(v,b)), b=>b.guests) <= v.booking.seats);
   },
   /** Half-hour starts that leave enough time for the entire visit. */
-  slots(v, day, guests, staff = false, skip = null, includePast = false) {
+  slots(v, day, guests, staff = false, skip = null, includePast = false, duration = this.duration(v,this.get(skip))) {
     const h = Venues.hoursOn(v, day), out = [], first = Date.now() + (staff ? 0 : v.booking.lead) * MIN; if (!h) return out;
     const open = toMins(h.open), close = toMins(h.close) > open ? toMins(h.close) : 24 * 60;
-    for (let m = Math.ceil(open / BOOKING_STEP) * BOOKING_STEP; m <= close - v.booking.hold; m += BOOKING_STEP) { const at = new Date(day); at.setHours(0, m, 0, 0); if (includePast || at.getTime() >= first) out.push({ at: at.getTime(), free: this.fits(v, at.getTime(), guests, skip) && sum(this.freeTables(v, { id: skip, at: at.getTime() }), table => table.seats) >= guests && !(v.blocks || []).some(b => at.getTime() < b.end && at.getTime() + v.booking.hold * MIN > b.start) }); }
+    const step=staff?BOOKING_STAFF_STEP:BOOKING_STEP;
+    for (let m=Math.ceil(open/step)*step; m<=close-duration; m+=step) {
+      const date=new Date(day), at=date.setHours(0,m,0,0);
+      if (includePast || at>=first) out.push({ at, free: this.fits(v,at,guests,skip,duration)
+        && sum(this.freeTables(v,{id:skip,at,duration}),table=>table.seats)>=guests
+        && !(v.blocks||[]).some(block=>at<block.end && at+duration*MIN>block.start) });
+    }
     return out;
   },
   /** Days on which the venue is open and at least one time is left. */
@@ -88,10 +102,10 @@ const Bookings = {
     return Math.min(staff ? 60 : Math.max(v.booking.max, existing?.guests || 0), v.booking.seats, capacity);
   },
   /** Why a reservation is not possible, as a text key. */
-  problem(v, { at, guests, customerId, phone }, staff = false, skip = null) {
+  problem(v, { at, guests, customerId, phone }, staff = false, skip = null, duration = this.duration(v,this.get(skip))) {
     if (!staff && (!v.booking.on || v.paused?.includes('reservations') || v.status !== 'active')) return 'book.off';
     if (!(Number.isInteger(guests) && guests >= 1 && guests <= this.most(v, staff, this.get(skip)))) return 'book.badGuests';
-    if (!this.slots(v, startOfDay(at), guests, staff, skip).some(s => s.at === at && s.free)) return 'book.taken';
+    if (!this.slots(v,startOfDay(at),guests,staff,skip,staff && this.get(skip)?.at===at,duration).some(s=>s.at===at && s.free)) return 'book.taken';
     return state.bookings.some(b => b.id !== skip && (customerId ? b.customerId === customerId : phone && digitsOf(b.phone) === digitsOf(phone)) && b.venueId === v.id && this.holds(b) && startOfDay(b.at) === startOfDay(at)) ? 'book.already' : '';
   },
   /** Tables nobody has reserved around that time. */
@@ -102,7 +116,7 @@ const Bookings = {
     else delete b.tableIds;
   },
   freeTables(v, b, list = state.bookings) {
-    const used = new Set(this.around(v,b.at,b.id,list).flatMap(booking => this.tableIds(booking)));
+    const used = new Set(this.around(v,b.at,b.id,list,b.duration ?? this.duration(v,this.get(b.id))).flatMap(booking=>this.tableIds(booking)));
     return v.tables.filter(table => table.reservable !== false && !used.has(table.id));
   },
   tables(v, b, list = state.bookings) { return this.freeTables(v,b,list).filter(table => table.seats >= b.guests); },

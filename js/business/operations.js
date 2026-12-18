@@ -91,7 +91,7 @@ function blockedTimes(v) {
 }
 Forms.blockTime = (d,f) => {
   const v=myVenue(), start=Date.parse(d.from), end=Date.parse(d.until);
-  if (!(start<end && end>Date.now()) || Bookings.of(v).some(b=>Bookings.holds(b) && b.at<end && b.at+v.booking.hold*MIN>start)) return formError(f,t('mix.unavailable'));
+  if (!(start<end && end>Date.now()) || Bookings.of(v).some(b=>Bookings.holds(b) && Bookings.occupancyStart(b)<end && Bookings.occupancyEnd(v,b)>start)) return formError(f,t('mix.unavailable'));
   (v.blocks ||= []).push({id:newId('block'),start,end}); Store.save(); render();
 };
 Actions.removeBlock = d => { const v=myVenue(); v.blocks=v.blocks.filter(b=>b.id!==d.id); Store.save(); render(); };

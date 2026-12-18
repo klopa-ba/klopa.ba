@@ -5,6 +5,7 @@ FE.I18N = {
   bs: {
     appName: 'Raspored sale',
     mode_edit: 'Uređivanje', mode_live: 'Uživo', mode_timeline: 'Vremenska linija',
+    layoutSaving: 'Spremanje…', layoutTools: 'Postavke tlocrta', layoutImportHint: 'Uvezite JSON iz Floor Enginea. Postojeći stolovi sa istim brojem zadržavaju QR kod i rezervacije.', cancelBooking: 'Otkaži rezervaciju', confirmCancelBooking: 'Potvrdi otkazivanje',
     today: 'Danas', now: 'Sada', settings: 'Postavke', language: 'Jezik',
     floors: 'Spratovi', addFloor: 'Dodaj sprat', renameFloor: 'Preimenuj sprat', deleteFloor: 'Obriši sprat',
     newFloorName: 'Novi sprat', confirmDeleteFloor: 'Obrisati ovaj sprat sa svim stolovima?',
@@ -46,7 +47,7 @@ FE.I18N = {
     // reservation dialog
     reservation: 'Rezervacija', guestName: 'Ime gosta', phone: 'Telefon', date: 'Datum', time: 'Vrijeme', duration: 'Trajanje (min)',
     tablesJoin: 'Stolovi (više stolova = spajanje)', note: 'Napomena', status: 'Status', save: 'Sačuvaj', cancel: 'Odustani', close: 'Zatvori',
-    rs_booked: 'Rezervisano', rs_seated: 'Sjede', rs_done: 'Završeno', rs_cancelled: 'Otkazano', rs_noshow: 'Nisu došli',
+    rs_pending: 'Čeka potvrdu', blockedTime: 'Blokirano vrijeme', rs_booked: 'Rezervisano', rs_seated: 'Sjede', rs_done: 'Završeno', rs_cancelled: 'Otkazano', rs_noshow: 'Nisu došli',
     pickAtLeastOneTable: 'Odaberite barem jedan sto.', nameRequired: 'Unesite ime gosta.',
     confirmDeleteRes: 'Obrisati ovu rezervaciju?', deleteRes: 'Obriši rezervaciju',
     // timeline
@@ -63,6 +64,7 @@ FE.I18N = {
   en: {
     appName: 'Floor plan',
     mode_edit: 'Edit layout', mode_live: 'Live', mode_timeline: 'Timeline',
+    layoutSaving: 'Saving…', layoutTools: 'Floor plan settings', layoutImportHint: 'Import a Floor Engine JSON file. Existing tables with the same number keep their QR codes and bookings.', cancelBooking: 'Cancel reservation', confirmCancelBooking: 'Confirm cancellation',
     today: 'Today', now: 'Now', settings: 'Settings', language: 'Language',
     floors: 'Floors', addFloor: 'Add floor', renameFloor: 'Rename floor', deleteFloor: 'Delete floor',
     newFloorName: 'New floor', confirmDeleteFloor: 'Delete this floor with all its tables?',
@@ -99,7 +101,7 @@ FE.I18N = {
     tableBusy: 'Table {t} is busy at that time.',
     reservation: 'Reservation', guestName: 'Guest name', phone: 'Phone', date: 'Date', time: 'Time', duration: 'Duration (min)',
     tablesJoin: 'Tables (several = joined tables)', note: 'Note', status: 'Status', save: 'Save', cancel: 'Cancel', close: 'Close',
-    rs_booked: 'Booked', rs_seated: 'Seated', rs_done: 'Finished', rs_cancelled: 'Cancelled', rs_noshow: 'No-show',
+    rs_pending: 'Awaiting approval', blockedTime: 'Blocked time', rs_booked: 'Booked', rs_seated: 'Seated', rs_done: 'Finished', rs_cancelled: 'Cancelled', rs_noshow: 'No-show',
     pickAtLeastOneTable: 'Pick at least one table.', nameRequired: 'Enter the guest name.',
     confirmDeleteRes: 'Delete this reservation?', deleteRes: 'Delete reservation',
     zoomIn: 'Zoom in', zoomOut: 'Zoom out', showOnMap: 'Show on map', tapToBook: 'Tap an empty slot to book, drag a bar to move it.',

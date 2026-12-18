@@ -30,14 +30,10 @@
 html, body { height: 100%; margin: 0; }
 body { background: var(--bg); display: flex; flex-direction: column; overflow: hidden; -webkit-tap-highlight-color: transparent; font-size: 14px; }
 [hidden] { display: none !important; }
-[data-embed] .mode-seg,
-[data-embed] .date-ctl,
-[data-embed] .lang-seg,
-[data-embed] .time-tools,
+[data-embed=pick] .time-tools,
 [data-embed=pick] .topbar,
 [data-embed=pick] .panel-wrap { display: none !important; }
 [data-embed=pick] .stage { margin: 8px; }
-[data-embed=edit] #settingsBtn { width: auto; padding-inline: 12px; }
 [data-embed=pick] .tbl.st-booked .tbl-shape { fill: #e6e7e9; stroke: #848b91; }
 [data-embed=pick] .tbl.st-booked { cursor: default; }
 [data-embed=pick] .tbl:focus-visible .tbl-shape { stroke: var(--accent); stroke-width: 4; }

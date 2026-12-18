@@ -24,8 +24,9 @@
 .floor-canvas-scroll,.timeline-scroll { overflow-x: auto; min-width: 0; }
 .floor-area,.floor-plan { min-width: 0; }
 .klopa-floor-frame { display: block; width: 100%; height: 390px; border: 1px solid var(--line); border-radius: 12px; }
-#modal.floor-engine-dialog { width: min(1350px, 96vw); max-width: none; }
-.klopa-floor-frame.edit { height: min(73vh, 780px); min-height: 360px; }
+.work-body:has(.reservation-workspace) { max-width: none; }
+.klopa-floor-frame.floor-workspace { height: max(600px,calc(100dvh - 225px)); }
+@media (max-width: 600px) { .klopa-floor-frame.floor-workspace { height: max(560px,calc(100dvh - 190px)); } }
 .floor-canvas { display: grid; grid-template-columns: repeat(var(--cols),minmax(80px,1fr)); grid-template-rows: repeat(var(--rows),88px); gap: 8px; padding: 12px; border-radius: 12px; background: radial-gradient(#a9b9b8 1px,transparent 1px) 0 0 / 16px 16px, var(--bg); }
 .floor-position { min-width: 0; display: grid; place-items: center; }
 .floor-position > .floor-table { width: min(100%,88px); height: 72px; min-height: 0; padding: 4px; }

@@ -83,10 +83,15 @@ window.addEventListener('hashchange', route);
 
 /* ---------------- Live updates ---------------- */
 /** True while someone is typing, so a background refresh never wipes a half-filled form. */
-const isTyping = () => $('#modal').open || Boolean($('#geo-zone-editor[data-dirty]') || document.activeElement?.closest?.('#app form'));
+const isTyping = () => $('#modal').open || Boolean($('#geo-zone-editor[data-dirty], .klopa-floor-frame.floor-workspace') || document.activeElement?.closest?.('#app form'));
 let waitingRender = false;
 function syncTabs() {
-  if (Store.pull()) waitingRender = true;
+  if (Store.pull()) {
+    waitingRender = true;
+    const frame=$('.klopa-floor-frame.floor-workspace');
+    const v=frame && Venues.get(frame.dataset.venue);
+    if (v) tellFloorFrame(frame,'refresh',{day:floorEngineDay(v,Number(frame.dataset.at))});
+  }
   if (!waitingRender) return;
   if (Route.role === 'business') Board.announce(); else if (Route.role !== 'changes') Feed.announce();
   if (!isTyping()) { waitingRender = false; render(); }

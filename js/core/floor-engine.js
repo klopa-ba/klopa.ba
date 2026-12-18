@@ -35,9 +35,35 @@ function floorEnginePlan(v) {
   return {settings:{lang:state.lang,venueName:v.name},floors,reservations:[]};
 }
 
-function floorEngineFrame(mode, v, at = null, enabled = true) {
-  return `<iframe class="klopa-floor-frame ${mode}" src="klopa-floor-engine/index.html?embed=${mode==='edit'?'edit':'pick'}"
-    title="${esc(t(mode==='edit'?'floor.engineEdit':'floor.title'))}"${data({floorMode:mode,venue:v.id,at,enabled})}></iframe>`;
+function floorEngineFrame(mode,v,at=null,view=null) {
+  return `<iframe class="klopa-floor-frame ${mode==='workspace'?'floor-workspace':'pick'}" src="klopa-floor-engine/index.html?embed=${mode}"
+    title="${esc(t(mode==='workspace'?'biz.reservations':'floor.title'))}"${data({'floor-mode':mode,venue:v.id,at,view})}></iframe>`;
+}
+
+function floorEngineDay(v,day) {
+  const dayEnd=addDays(day,1), date=isoDay(day), hours=Venues.hoursOn(v,day);
+  const minute=at=>{
+    if (at<day) return 0;
+    const time=new Date(at);
+    return (at>=dayEnd?1440:0)+time.getHours()*60+time.getMinutes();
+  };
+  const statusMap={pending:'pending',confirmed:'booked',seated:'seated',done:'done',noshow:'noshow'};
+  const reservations=[];
+  for (const b of Bookings.of(v)) {
+    const status=statusMap[Bookings.state(b)], start=Bookings.occupancyStart(b), end=Bookings.end(v,b);
+    if (!status || start>=dayEnd || Bookings.occupancyEnd(v,b)<=day) continue;
+    reservations.push({id:b.id, tableIds:Bookings.tableIds(b), name:b.name, phone:b.phone, note:b.note, guests:b.guests,
+      date, start:minute(start), duration:Math.max(1,minute(end)-minute(start)), status});
+  }
+  const blocks=(v.blocks||[]).filter(block=>block.start<dayEnd && block.end>day)
+    .map(block=>({start:minute(block.start),end:Math.min(1440,minute(block.end))}));
+  const latest = Math.max(0,...reservations.map(b=>b.start+b.duration));
+  const closing = hours && toMins(hours.close)>toMins(hours.open) ? toMins(hours.close) : 1440;
+  const first = Math.min(hours?toMins(hours.open):0,...reservations.map(b=>b.start));
+  const openFrom = `${Math.floor(first/60)}:${String(first%60).padStart(2,'0')}`;
+  const endMin = Math.max(closing,latest);
+  const openTo = `${Math.floor(endMin/60)}:${String(endMin%60).padStart(2,'0')}`;
+  return {date,reservations,blocks,settings:{openFrom,openTo,step:BOOKING_STAFF_STEP,defaultDuration:v.booking.hold}};
 }
 
 function floorEngineLayoutValid(floors) {
@@ -88,7 +114,35 @@ function applyFloorEngineLayout(v,floors) {
   return '';
 }
 
+function importFloorEngineLayout(v,floors) {
+  if (!floorEngineLayoutValid(floors)) return null;
+  const existing=new Map(v.tables.map(table=>[table.name,table]));
+  const ids=new Set(v.tables.map(table=>table.id)), matched=new Set();
+  for (const floor of floors) for (const table of floor.tables) {
+    const previous=existing.get(table.num.trim());
+    if (previous) {
+      Object.assign(table,{id:previous.id,num:previous.name,seats:previous.seats,reservable:previous.reservable!==false});
+      matched.add(previous.id);
+    } else {
+      while (ids.has(table.id)) table.id=newId('t');
+      ids.add(table.id);
+    }
+  }
+  const leftovers=floorEnginePlan(v).floors;
+  for (const floor of leftovers) {
+    floor.tables=floor.tables.filter(table=>!matched.has(table.id));
+    if (!floor.tables.length) continue;
+    while (floors.some(other=>other.id===floor.id)) floor.id+='-';
+    while (floors.some(other=>other.name===floor.name)) floor.name+=` · ${t('floor.existing')}`;
+    floors.push(floor);
+  }
+  return floorEngineLayoutValid(floors)?floors:null;
+}
+
 const floorFrameOriginal = new WeakMap();
+function tellFloorFrame(frame,type,values={}) {
+  frame.contentWindow.postMessage({floorEngine:type,...values},location.protocol==='file:'?'*':location.origin);
+}
 window.addEventListener('message',event=>{
   const localFile = location.protocol==='file:';
   if (localFile ? !['null','file://'].includes(event.origin) : event.origin!==location.origin) return;
@@ -97,27 +151,84 @@ window.addEventListener('message',event=>{
   const v=Venues.get(frame.dataset.venue), mode=frame.dataset.floorMode, message=event.data;
   if (!v) return;
   const at=Number(frame.dataset.at), draft=mode==='pick' ? bookDraft : null;
-  const send = (type, values) => frame.contentWindow.postMessage({floorEngine:type,...values}, localFile?'*':location.origin);
+  const send = (type, values) => tellFloorFrame(frame,type,values);
+  const workspace=mode==='workspace';
   if (message?.floorEngine==='ready') {
     const plan=floorEnginePlan(v);
-    if (mode==='edit') floorFrameOriginal.set(frame,JSON.stringify(plan.floors));
-    const available = mode==='calendar' && frame.dataset.enabled==='true' || mode==='pick' && draft?.venueId===v.id && draft.at===at;
-    send('init',{plan, available:available?Bookings.freeTables(v,{at,id:draft?.edit}).map(table=>table.id):[], selected:draft?.tableIds || []});
+    if (workspace) floorFrameOriginal.set(frame,JSON.stringify(plan.floors));
+    const available = mode==='pick' && draft?.venueId===v.id && draft.at===at;
+    const day = workspace ? floorEngineDay(v,at) : null;
+    if (day) Object.assign(plan.settings,day.settings);
+    if (day) plan.reservations=day.reservations;
+    send('init',{plan,day,view:frame.dataset.view,available:available?Bookings.freeTables(v,{at,id:draft?.edit}).map(table=>table.id):[],selected:draft?.tableIds||[]});
   }
   if (message?.floorEngine==='select' && mode==='pick' && draft?.venueId===v.id && draft.at===at) {
     Store.pull();
     Actions.floorSelect({id:message.id});
     send('selection',{selected:draft.tableIds});
   }
-  if (message?.floorEngine==='select' && mode==='calendar') {
-    Store.pull(); Actions.bookCalendarTable({id:message.id,at});
+  if (message?.floorEngine==='view' && workspace && ['live','edit','timeline'].includes(message.view)) {
+    floorWorkspaceTab(message.view);
   }
-  if (message?.floorEngine==='save' && mode==='edit') {
+  if (message?.floorEngine==='day' && workspace && validEngineDay(message.date)) {
+    bookingDate=floorEngineDate(message.date);
+    frame.dataset.at=bookingDate;
+    send('refresh',{day:floorEngineDay(v,bookingDate)});
+  }
+  if (message?.floorEngine==='booking-hours' && workspace && validEngineDay(message.date)) {
+    const hours=Venues.hoursOn(v,floorEngineDate(message.date));
+    const from=hours?toMins(hours.open):0;
+    const close=hours?toMins(hours.close):0;
+    send('booking-hours',{request:message.request,date:message.date,range:{from,to:hours && close<=from?1440:close}});
+  }
+  if (message?.floorEngine==='booking' && workspace) {
     Store.pull();
     const current=myVenue();
-    if (current.id!==v.id || floorFrameOriginal.get(frame)!==JSON.stringify(floorEnginePlan(current).floors)) return UI.toast(t('board.changed'));
+    if (current.id!==v.id || !Number.isFinite(at)) return;
+    const error=handleFloorBooking(current,at,message);
+    if (message.request != null) send('booking-result',{request:message.request,error:error?t(error):''});
+    else if (error) UI.toast(t(error));
+    if (!error) {
+      const savedDate=message.action==='saveReservation' && message.reservation?.date;
+      const day=validEngineDay(savedDate)?floorEngineDate(savedDate):at;
+      if (day!==at) { frame.dataset.at=day; bookingDate=day; }
+      send('refresh',{day:floorEngineDay(current,day),changeDate:day!==at});
+    }
+  }
+  if (message?.floorEngine==='dirty' && workspace) frame.dataset.dirty='';
+  if (message?.floorEngine==='import' && workspace) {
+    Store.pull();
+    const current=myVenue();
+    if (current.id!==v.id || floorFrameOriginal.get(frame)!==JSON.stringify(floorEnginePlan(current).floors)) {
+      return send('layout-import',{error:t('floor.changedElsewhere')});
+    }
+    const floors=importFloorEngineLayout(current,message.floors);
+    send('layout-import',floors?{floors}:{error:t('floor.engineInvalid')});
+  }
+  if (message?.floorEngine==='save' && workspace) {
+    Store.pull();
+    const current=myVenue();
+    const result=key=>send('layout-result',{request:message.request,error:key?t(key):'',notice:key?'':t('common.saved')});
+    if (current.id!==v.id || floorFrameOriginal.get(frame)!==JSON.stringify(floorEnginePlan(current).floors)) return result('floor.changedElsewhere');
+    const backup={tables:current.tables,floorEngine:current.floorEngine,floorAreas:current.floorAreas};
+    const orders=state.orders.filter(order=>order.venueId===v.id).map(order=>[order,order.table]);
     const problem=applyFloorEngineLayout(current,message.floors);
-    if (problem) return UI.toast(t(problem));
-    Store.save(); UI.closeModal(); render(); UI.toast(t('common.saved'));
+    if (problem) return result(problem);
+    if (!Store.save()) {
+      Object.assign(current,backup);
+      for (const [order,name] of orders) order.table=name;
+      return result('store.full');
+    }
+    delete frame.dataset.dirty;
+    floorFrameOriginal.set(frame,JSON.stringify(floorEnginePlan(current).floors));
+    result('');
+    send('refresh',{day:floorEngineDay(current,at)});
   }
 });
+
+const floorEngineDate = date => startOfDay(new Date(date+'T12:00'));
+function validEngineDay(date) {
+  if (typeof date!=='string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const day=floorEngineDate(date);
+  return Number.isFinite(day) && isoDay(day)===date;
+}

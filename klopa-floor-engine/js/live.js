@@ -77,7 +77,7 @@ FE.live = {
 
   resCard(r, opts) {
     const t = FE.t;
-    const tables = r.tableIds.map(FE.tableLabel).join(' + ');
+    const tables = FE.esc(r.tableIds.map(FE.tableLabel).join(' + '));
     return `<div class="res-card rs-${r.status}" data-res="${r.id}">
       <div class="res-top"><b>${FE.hm(r.start)}–${FE.hm(FE.resEnd(r))}</b><span class="chip rs-${r.status}">${t('rs_' + r.status)}</span></div>
       <div class="res-name">${FE.esc(r.name)} <span class="muted">· ${r.guests} ${t('guestsShort')}${opts && opts.showTables ? ' · ' + t('table') + ' ' + tables : (r.tableIds.length > 1 ? ' · ' + tables : '')}</span></div>
@@ -94,7 +94,7 @@ FE.live = {
     const s = FE.tableStatus(table, date, T);
     const f = st.floor(), sec = FE.sectionOf(f, table);
     const all = FE.resForTable(table.id, date);
-    const upcoming = all.filter(r => r.status === 'booked' && r !== s.current && r.start > T);
+    const upcoming = all.filter(r => ['pending','booked'].includes(r.status) && r !== s.current && r.start > T);
     const stateLabel = { free: t('st_free'), occupied: t('st_occupied'), reserved: t('st_reserved') }[s.state];
 
     let html = `<div class="panel-head">
@@ -112,7 +112,7 @@ FE.live = {
       actions += `<button class="btn" data-act="edit">✎ ${t('edit')}</button>`;
       html += `<h4>${t('current')}</h4>` + this.resCard(r, { actions });
     } else if (live && table.reservable !== false) {
-      const max = Math.max(table.seats + 2, 4);
+      const max = FE.embed?.mode==='workspace' ? table.seats : Math.max(table.seats + 2, 4);
       html += `<h4>${t('seatWalkIn')}</h4><p class="muted small">${t('howManyGuests')}</p>
         <div class="guest-pick">${Array.from({ length: max }, (_, i) => `<button class="btn ${i + 1 === table.seats ? 'soft' : ''}" data-walkin="${i + 1}">${i + 1}</button>`).join('')}</div>`;
     }
@@ -120,7 +120,7 @@ FE.live = {
 
     if (upcoming.length) {
       html += `<h4>${t('upcoming')}</h4>` + upcoming.map(r => this.resCard(r, {
-        actions: (live && !s.current && r.start - FE.nowMin() <= 120 ? `<button class="btn soft" data-seat-res="${r.id}">${t('seatBooking')}</button>` : '') +
+        actions: (live && !s.current && r.status==='booked' && r.start - FE.nowMin() <= (FE.embed?60:120) ? `<button class="btn soft" data-seat-res="${r.id}">${t('seatBooking')}</button>` : '') +
           `<button class="btn" data-edit-res="${r.id}">✎ ${t('edit')}</button>`
       })).join('');
     }
@@ -169,12 +169,14 @@ FE.live = {
     if (!list.length) html += `<p class="muted">${t('noBookings')}</p>`;
     html += list.map(r => this.resCard(r, {
       showTables: true,
-      actions: (live && r.status === 'booked' ? `<button class="btn soft" data-seat-res="${r.id}">${t('seatBooking')}</button>` : '') +
+      actions: (live && r.status === 'booked' && (!FE.embed || r.start<=FE.nowMin()+60) ? `<button class="btn soft" data-seat-res="${r.id}">${t('seatBooking')}</button>` : '') +
+        (FE.embed ? `<button class="btn" data-edit-res="${r.id}">${t('edit')}</button>` : '') +
         `<button class="btn" data-show="${r.id}">◎ ${t('showOnMap')}</button>`
     })).join('');
     el.innerHTML = html;
     el.querySelector('[data-act=new]').onclick = () => FE.dialogs.reservation(null, {});
     el.querySelectorAll('[data-seat-res]').forEach(b => b.onclick = () => this.seat(st.data.reservations.find(r => r.id === b.dataset.seatRes)));
+    el.querySelectorAll('[data-edit-res]').forEach(b => b.onclick = () => FE.dialogs.reservation(st.data.reservations.find(r => r.id === b.dataset.editRes)));
     el.querySelectorAll('[data-show]').forEach(b => b.onclick = () => {
       const r = st.data.reservations.find(x => x.id === b.dataset.show);
       const fl = st.data.floors.find(fl => fl.tables.some(tb => tb.id === r.tableIds[0]));

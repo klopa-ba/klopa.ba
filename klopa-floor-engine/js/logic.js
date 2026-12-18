@@ -58,7 +58,7 @@ FE.seatPositions = function (t) {
 };
 
 /* ---------- reservations / status ---------- */
-FE.ACTIVE = ['booked', 'seated', 'done'];
+FE.ACTIVE = ['pending', 'booked', 'seated', 'done'];
 FE.resEnd = (r) => r.start + r.duration;
 
 /** reference "now" for a date: real clock for today, ±Infinity for other days */
@@ -97,8 +97,8 @@ FE.tableStatus = function (table, date, T) {
     const end = FE.resEnd(r);
     if (r.status === 'seated' && r.start <= T && (T < end || T <= ref)) occupied = occupied || r;
     else if (r.status === 'done' && r.start <= T && T < end && T < ref) occupied = occupied || r; // finished: only history
-    else if (r.status === 'booked' && r.start <= T && T < end) holding = holding || r;
-    else if (r.status === 'booked' && r.start > T && !next) next = r;
+    else if (['pending','booked'].includes(r.status) && r.start <= T && T < end) holding = holding || r;
+    else if (['pending','booked'].includes(r.status) && r.start > T && !next) next = r;
   }
   if (occupied) {
     const over = atNow && occupied.status === 'seated' ? T - FE.resEnd(occupied) : 0;

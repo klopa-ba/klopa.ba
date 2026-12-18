@@ -89,7 +89,8 @@ FE.canvas = {
   /** fit each floor the first time it is shown */
   ensureFitted() {
     const id = FE.store.ui.floorId;
-    if (!this._fitted[id]) { this._fitted[id] = true; this.fit(); }
+    const bounds = this.svg.getBoundingClientRect();
+    if (!this._fitted[id] && bounds.width && bounds.height) { this._fitted[id] = true; this.fit(); }
   },
 
   /* ----- pointer plumbing ----- */

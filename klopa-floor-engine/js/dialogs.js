@@ -12,13 +12,12 @@ FE.dialogs = {
   },
   close() { const d = this.dlg(); if (d.open) d.close(); },
 
-  timeOptions(selected) {
-    const { from, to } = FE.openRange();
+  timeOptions(selected, { from, to } = FE.openRange(), keepSelected = true) {
     const step = FE.store.data.settings.step;
     const opts = [];
     let hasSel = false;
-    for (let m = from; m < to; m += step) { opts.push(m); if (m === selected) hasSel = true; }
-    if (selected != null && !hasSel) { opts.push(selected); opts.sort((a, b) => a - b); }
+    for (let m = Math.ceil(from/step)*step; m < to; m += step) { opts.push(m); if (m === selected) hasSel = true; }
+    if (keepSelected && selected != null && !hasSel) { opts.push(selected); opts.sort((a, b) => a - b); }
     return opts.map(m => `<option value="${m}" ${m === selected ? 'selected' : ''}>${FE.hm(m)}${m >= 1440 ? ' (+1)' : ''}</option>`).join('');
   },
 
@@ -26,6 +25,8 @@ FE.dialogs = {
   reservation(res, preset) {
     const st = FE.store, t = FE.t, s = st.data.settings;
     const isNew = !res;
+    const integrated = Boolean(FE.embed?.saveReservation);
+    const readOnly = integrated && res && !['pending','booked'].includes(res.status);
     const r = res ? FE.clone(res) : Object.assign({
       id: FE.uid('r'), tableIds: [], date: st.ui.viewDate, name: '', phone: '', guests: 2, note: '', status: 'booked',
       start: Math.ceil(FE.viewTime() / s.step) * s.step, duration: s.defaultDuration
@@ -40,7 +41,7 @@ FE.dialogs = {
       });
       return `<div class="tp-floor"><div class="tp-floor-name">${FE.esc(f.name)}</div>` + [...groups.entries()].map(([name, g]) =>
         `<div class="tp-group"><span class="tp-sec"><i style="background:${g.color}"></i>${FE.esc(name)}</span>
-          <div class="tp-chips">${g.items.map(tb => `<button type="button" class="tchip ${r.tableIds.includes(tb.id) ? 'on' : ''}" data-tid="${tb.id}">${FE.esc(tb.num)}<small>${tb.seats}</small></button>`).join('')}</div></div>`).join('') + '</div>';
+          <div class="tp-chips">${g.items.map(tb => `<button type="button" class="tchip ${r.tableIds.includes(tb.id) ? 'on' : ''}" data-tid="${FE.esc(tb.id)}" ${integrated && tb.reservable===false?'disabled':''}>${FE.esc(tb.num)}<small>${tb.seats}</small></button>`).join('')}</div></div>`).join('') + '</div>';
     }).join('');
 
     const d = this.open(`
@@ -59,17 +60,26 @@ FE.dialogs = {
           </div>
           <div class="field"><span>${t('tablesJoin')}</span><div class="table-picker">${floorsHtml}</div></div>
           <label class="field"><span>${t('note')}</span><textarea name="note" rows="2">${FE.esc(r.note)}</textarea></label>
-          ${isNew ? '' : `<label class="field"><span>${t('status')}</span><select name="status">${['booked', 'seated', 'done', 'noshow', 'cancelled'].map(x => `<option value="${x}" ${r.status === x ? 'selected' : ''}>${t('rs_' + x)}</option>`).join('')}</select></label>`}
+          ${isNew ? '' : `<label class="field"><span>${t('status')}</span><select name="status">${(integrated ? (readOnly?[r.status]:r.status==='pending'?['pending','booked']:['booked']) : ['booked','seated','done','noshow','cancelled']).map(x => `<option value="${x}" ${r.status === x ? 'selected' : ''}>${t('rs_' + x)}</option>`).join('')}</select></label>`}
           <div class="warn-box" hidden></div>
         </div>
         <div class="dlg-foot">
-          ${isNew ? '<span></span>' : `<button type="button" class="btn danger ghost" data-del>🗑 ${t('deleteRes')}</button>`}
-          <div class="btn-row"><button type="button" class="btn" data-x>${t('cancel')}</button><button type="submit" class="btn primary">${t('save')}</button></div>
+          ${isNew || readOnly ? '<span></span>' : `<button type="button" class="btn danger ghost" data-del>${t(integrated?'cancelBooking':'deleteRes')}</button>`}
+          <div class="btn-row"><button type="button" class="btn" data-x>${t(readOnly?'close':'cancel')}</button>${readOnly?'':`<button type="submit" class="btn primary">${t('save')}</button>`}</div>
         </div>
       </form>`, 'dlg-res');
 
     const form = d.querySelector('form');
     const warn = d.querySelector('.warn-box');
+    const dateField=form.elements.date, timeField=form.elements.start;
+    if (readOnly) form.querySelectorAll('input, select, textarea, .tchip').forEach(field=>field.disabled=true);
+    let sending=false;
+    const error = text => { warn.hidden=false; warn.textContent=text; };
+    const reply = text => {
+      if (!form.isConnected || !d.open) return;
+      sending=false;
+      if (text) error(text); else this.close();
+    };
     const read = () => {
       const fd = new FormData(form);
       return Object.assign({}, r, {
@@ -94,17 +104,46 @@ FE.dialogs = {
     d.querySelectorAll('.tchip').forEach(b => b.onclick = () => { b.classList.toggle('on'); check(); });
     form.addEventListener('input', check);
     form.addEventListener('change', check);
+    if (integrated && !readOnly) {
+      const loadHours=()=>{
+        const date=dateField.value;
+        if (!date) return;
+        timeField.disabled=true;
+        FE.embed.bookingHours(date,range=>{
+          if (!form.isConnected || dateField.value!==date) return;
+          const selected=Number(timeField.value);
+          timeField.innerHTML=this.timeOptions(selected,range,!isNew && date===r.date);
+          timeField.disabled=false;
+          check();
+        });
+      };
+      dateField.addEventListener('change',loadHours);
+      loadHours();
+    }
     check();
     d.querySelectorAll('[data-x]').forEach(b => b.onclick = () => this.close());
     const del = d.querySelector('[data-del]');
     if (del) del.onclick = () => {
+      if (integrated) {
+        if (del.dataset.confirm!== 'yes') { del.dataset.confirm='yes'; del.textContent=t('confirmCancelBooking'); return; }
+        if (!sending) { sending=true; FE.embed.cancelReservation(r.id,reply); }
+        return;
+      }
       if (!confirm(t('confirmDeleteRes'))) return;
       st.data.reservations = st.data.reservations.filter(x => x.id !== r.id);
       this.close(); st.changed();
     };
     form.addEventListener('submit', (e) => {
       e.preventDefault();
+      if (readOnly || sending || timeField.disabled) return;
       const x = read();
+      if (integrated) {
+        if (!x.name) return error(t('nameRequired'));
+        if (!x.tableIds.length) return error(t('pickAtLeastOneTable'));
+        sending=true;
+        FE.embed.saveReservation(x,res || null,reply);
+        return;
+      }
       if (!x.name) { alert(t('nameRequired')); return; }
       if (!x.tableIds.length) { alert(t('pickAtLeastOneTable')); return; }
       const i = st.data.reservations.findIndex(o => o.id === x.id);
